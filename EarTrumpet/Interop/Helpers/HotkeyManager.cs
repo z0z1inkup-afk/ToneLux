@@ -12,6 +12,7 @@ namespace EarTrumpet.Interop.Helpers
             public HotkeyData Hotkey;
             public int RefCount;
             public int Id;
+            public bool IsRegistered;
         }
 
         public static HotkeyManager Current { get; } = new HotkeyManager();
@@ -21,6 +22,7 @@ namespace EarTrumpet.Interop.Helpers
         private readonly Dictionary<HotkeyData, Entry> _data;
         private readonly Win32Window _window;
         private int _lastId;
+        private int _pauseDepth;
 
         public HotkeyManager()
         {
@@ -39,60 +41,106 @@ namespace EarTrumpet.Interop.Helpers
             }
         }
 
-        public void Register(HotkeyData hotkey)
+        public bool Register(HotkeyData hotkey)
         {
             if (hotkey.IsEmpty)
             {
-                return;
+                return true;
             }
 
             Entry entry;
-            if (_data.ContainsKey(hotkey))
+            if (_data.TryGetValue(hotkey, out entry))
             {
-                entry = _data[hotkey];
+                entry.RefCount++;
+                if (_pauseDepth == 0 && !entry.IsRegistered)
+                {
+                    entry.IsRegistered = User32.RegisterHotKey(_window.Handle, entry.Id, hotkey.GetInteropModifiers(), (uint)hotkey.Key);
+                }
+                Trace.WriteLine($"HotkeyManager: Register (existing): {hotkey} registered={entry.IsRegistered}");
+                return _pauseDepth > 0 || entry.IsRegistered;
+            }
+
+            entry = new Entry { Id = ++_lastId, Hotkey = hotkey, RefCount = 1 };
+            if (_pauseDepth == 0)
+            {
+                entry.IsRegistered = User32.RegisterHotKey(_window.Handle, entry.Id, hotkey.GetInteropModifiers(), (uint)hotkey.Key);
+                if (!entry.IsRegistered)
+                {
+                    Trace.WriteLine($"HotkeyManager: Register FAILED: {hotkey}");
+                    return false;
+                }
             }
             else
             {
-                entry = _data[hotkey] = new Entry { Id = ++_lastId, Hotkey = hotkey };
-                User32.RegisterHotKey(_window.Handle, entry.Id, hotkey.GetInteropModifiers(), (uint)hotkey.Key);
+                entry.IsRegistered = false;
             }
 
-            entry.RefCount++;
-
+            _data[hotkey] = entry;
             Trace.WriteLine($"HotkeyManager: Register: {hotkey}");
+            return true;
         }
 
         public void Unregister(HotkeyData hotkey)
         {
             if (hotkey.IsEmpty) return;
 
-            var entry = _data[hotkey];
+            Entry entry;
+            if (!_data.TryGetValue(hotkey, out entry))
+            {
+                return;
+            }
+
             entry.RefCount--;
 
             Trace.WriteLine($"HotkeyManager: Unregister: {hotkey} {entry.RefCount}");
-            if (entry.RefCount == 0)
+            if (entry.RefCount <= 0)
             {
-                User32.UnregisterHotKey(_window.Handle, entry.Id);
+                if (entry.IsRegistered)
+                {
+                    User32.UnregisterHotKey(_window.Handle, entry.Id);
+                    entry.IsRegistered = false;
+                }
                 _data.Remove(hotkey);
             }
+        }
 
+        public bool IsRegistered(HotkeyData hotkey)
+        {
+            if (hotkey.IsEmpty) return true;
+
+            Entry entry;
+            return _data.TryGetValue(hotkey, out entry) && entry.IsRegistered;
         }
 
         public void Pause()
         {
-            Trace.WriteLine($"HotkeyManager: Pause");
-            foreach (var entry in _data.Values)
+            _pauseDepth++;
+            if (_pauseDepth == 1)
             {
-                User32.UnregisterHotKey(_window.Handle, entry.Id);
+                Trace.WriteLine("HotkeyManager: Pause");
+                foreach (var entry in _data.Values)
+                {
+                    if (entry.IsRegistered)
+                    {
+                        User32.UnregisterHotKey(_window.Handle, entry.Id);
+                        entry.IsRegistered = false;
+                    }
+                }
             }
         }
 
         public void Resume()
         {
-            Trace.WriteLine($"HotkeyManager: Resume");
-            foreach (var entry in _data.Values)
+            if (_pauseDepth <= 0) return;
+
+            _pauseDepth--;
+            if (_pauseDepth == 0)
             {
-                User32.RegisterHotKey(_window.Handle, entry.Id, entry.Hotkey.GetInteropModifiers(), (uint)entry.Hotkey.Key);
+                Trace.WriteLine("HotkeyManager: Resume");
+                foreach (var entry in _data.Values)
+                {
+                    entry.IsRegistered = User32.RegisterHotKey(_window.Handle, entry.Id, entry.Hotkey.GetInteropModifiers(), (uint)entry.Hotkey.Key);
+                }
             }
         }
     }

@@ -12,11 +12,33 @@ namespace EarTrumpet.UI.ViewModels
     public class DetectedMonitorStatusItem : BindableBase
     {
         private string _brightnessText;
+        private int _brightness;
+        private bool _isSyncing;
 
         public MonitorBrightnessItem Model { get; }
         public string FriendlyName { get; }
         public string BackendLabel { get; }
         public bool IsPrimary { get; }
+
+        public int Brightness
+        {
+            get => _brightness;
+            set
+            {
+                int clamped = Math.Max(0, Math.Min(100, value));
+                if (_brightness != clamped)
+                {
+                    _brightness = clamped;
+                    _brightnessText = $"{clamped}%";
+                    RaisePropertyChanged(nameof(Brightness));
+                    RaisePropertyChanged(nameof(BrightnessText));
+                    if (!_isSyncing)
+                    {
+                        Model.SetBrightness(clamped);
+                    }
+                }
+            }
+        }
 
         public string BrightnessText
         {
@@ -36,7 +58,8 @@ namespace EarTrumpet.UI.ViewModels
             Model = model;
             FriendlyName = model.FriendlyName;
             IsPrimary = model.IsPrimary;
-            _brightnessText = $"{model.CurrentBrightness}%";
+            _brightness = model.CurrentBrightness;
+            _brightnessText = $"{_brightness}%";
 
             switch (model.BackendType)
             {
@@ -52,6 +75,23 @@ namespace EarTrumpet.UI.ViewModels
                 default:
                     BackendLabel = "未知";
                     break;
+            }
+        }
+
+        public void SyncFromBackend(int value)
+        {
+            _isSyncing = true;
+            try
+            {
+                int clamped = Math.Max(0, Math.Min(100, value));
+                _brightness = clamped;
+                _brightnessText = $"{clamped}%";
+                RaisePropertyChanged(nameof(Brightness));
+                RaisePropertyChanged(nameof(BrightnessText));
+            }
+            finally
+            {
+                _isSyncing = false;
             }
         }
     }
@@ -79,9 +119,14 @@ namespace EarTrumpet.UI.ViewModels
                 {
                     _isRefreshing = value;
                     RaisePropertyChanged(nameof(IsRefreshing));
+                    RaisePropertyChanged(nameof(IsNotRefreshing));
+                    RaisePropertyChanged(nameof(RefreshButtonText));
                 }
             }
         }
+
+        public bool IsNotRefreshing => !_isRefreshing;
+        public string RefreshButtonText => _isRefreshing ? "正在检测..." : "重新检测显示器";
 
         public bool ShowBrightnessInFlyout
         {
@@ -178,7 +223,7 @@ namespace EarTrumpet.UI.ViewModels
                 var entry = DetectedMonitors.FirstOrDefault(m => m.Model == item);
                 if (entry != null)
                 {
-                    entry.BrightnessText = $"{newValue}%";
+                    entry.SyncFromBackend(newValue);
                 }
             });
         }

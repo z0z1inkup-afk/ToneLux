@@ -47,6 +47,7 @@ namespace EarTrumpet.UI.ViewModels
                     {
                         _brightnessPercent = clamped;
                         RaisePropertyChanged(nameof(Volume));
+                        RaisePropertyChanged(nameof(ValueText));
                         _onBrightnessAdjust?.Invoke(clamped);
                     }
                     return;
@@ -56,10 +57,13 @@ namespace EarTrumpet.UI.ViewModels
                 {
                     _device.Volume = clamped / 100f;
                     RaisePropertyChanged(nameof(Volume));
+                    RaisePropertyChanged(nameof(ValueText));
                     RaisePropertyChanged(nameof(IconType));
                 }
             }
         }
+
+        public string ValueText => _mode == OsdMode.Brightness ? $"{Volume}%" : Volume.ToString();
 
         public string IconType
         {
@@ -175,6 +179,7 @@ namespace EarTrumpet.UI.ViewModels
             RaisePropertyChanged(nameof(IsMuted));
             RaisePropertyChanged(nameof(IsRecording));
             RaisePropertyChanged(nameof(Volume));
+            RaisePropertyChanged(nameof(ValueText));
             RaisePropertyChanged(nameof(IconType));
         }
     }

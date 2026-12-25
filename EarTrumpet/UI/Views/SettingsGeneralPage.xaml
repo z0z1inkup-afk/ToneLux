@@ -71,7 +71,7 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
                     <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="{x:Static resx:Resources.SettingsUseScrollWheelInTray}" />
-                    <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="鼠标悬停在系统托盘 EarTrumpet 图标上时，滚动滚轮直接增减默认设备音量" />
+                    <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="鼠标悬停在系统托盘 ToneLux 图标上时，滚动滚轮直接增减默认设备音量" />
                 </StackPanel>
                 <CheckBox Grid.Column="1"
                           IsChecked="{Binding UseScrollWheelInTray, Mode=TwoWay}"

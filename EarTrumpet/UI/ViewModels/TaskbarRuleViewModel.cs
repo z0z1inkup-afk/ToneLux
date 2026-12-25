@@ -15,6 +15,7 @@ namespace EarTrumpet.UI.ViewModels
         private readonly Action _onChanged;
         private bool _isExpanded;
         private bool _isSyncing;
+        private string _colorFormatError;
 
         public TaskbarDynamicState State { get; }
         public string Title { get; }
@@ -67,6 +68,7 @@ namespace EarTrumpet.UI.ViewModels
                     _model.Mode = value;
                     RaisePropertyChanged(nameof(SelectedMode));
                     RaisePropertyChanged(nameof(IsColorEditable));
+                    RaisePropertyChanged(nameof(IsOpacityEditable));
                     RaisePropertyChanged(nameof(SummaryText));
                     NotifyChanged();
                 }
@@ -74,6 +76,23 @@ namespace EarTrumpet.UI.ViewModels
         }
 
         public bool IsColorEditable => _model.Mode != TaskbarAppearanceMode.Normal;
+        public bool IsOpacityEditable => _model.Mode != TaskbarAppearanceMode.Normal && _model.Mode != TaskbarAppearanceMode.Opaque;
+
+        public string ColorFormatError
+        {
+            get => _colorFormatError;
+            private set
+            {
+                if (_colorFormatError != value)
+                {
+                    _colorFormatError = value;
+                    RaisePropertyChanged(nameof(ColorFormatError));
+                    RaisePropertyChanged(nameof(HasColorFormatError));
+                }
+            }
+        }
+
+        public bool HasColorFormatError => !string.IsNullOrEmpty(_colorFormatError);
 
         public string AccentColorHex
         {
@@ -83,10 +102,12 @@ namespace EarTrumpet.UI.ViewModels
                 string trimmed = (value ?? string.Empty).Trim();
                 if (!TaskbarTransparencySettings.ParseArgbHex(trimmed, out byte a, out byte r, out byte g, out byte b))
                 {
+                    ColorFormatError = "颜色格式无效，请输入 #AARRGGBB 或 #RRGGBB（例如 #801C1C1C）";
                     RaisePropertyChanged(nameof(AccentColorHex));
                     return;
                 }
 
+                ColorFormatError = null;
                 string formatted = TaskbarTransparencySettings.FormatArgbHex(a, r, g, b);
                 if (!string.Equals(_model.AccentColorHex, formatted, StringComparison.OrdinalIgnoreCase))
                 {
@@ -191,8 +212,7 @@ namespace EarTrumpet.UI.ViewModels
                     case TaskbarAppearanceMode.Normal:
                         return "正常（系统原生）";
                     case TaskbarAppearanceMode.Opaque:
-                        modeName = "不透明";
-                        break;
+                        return "不透明（100%）";
                     case TaskbarAppearanceMode.Clear:
                         modeName = "全透明";
                         break;
@@ -246,9 +266,11 @@ namespace EarTrumpet.UI.ViewModels
             _isSyncing = true;
             try
             {
+                ColorFormatError = null;
                 RaisePropertyChanged(nameof(Enabled));
                 RaisePropertyChanged(nameof(SelectedMode));
                 RaisePropertyChanged(nameof(IsColorEditable));
+                RaisePropertyChanged(nameof(IsOpacityEditable));
                 RaisePropertyChanged(nameof(AccentColorHex));
                 RaisePropertyChanged(nameof(OpacityPercent));
                 RaisePropertyChanged(nameof(PreviewColorBrush));

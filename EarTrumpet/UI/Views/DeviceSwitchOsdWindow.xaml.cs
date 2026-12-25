@@ -151,8 +151,13 @@ namespace EarTrumpet.UI.Views
                 : System.Windows.Forms.Screen.PrimaryScreen;
 
             var wa = targetScreen.WorkingArea;
-            double dpiX = this.DpiX();
-            double dpiY = this.DpiY();
+            double dpiX;
+            double dpiY;
+            if (!DisplayConfig.TryGetMonitorDpiScale(wa.Left + wa.Width / 2, wa.Top + wa.Height / 2, out dpiX, out dpiY))
+            {
+                dpiX = this.DpiX();
+                dpiY = this.DpiY();
+            }
             double wPx = Width * dpiX;
             double hPx = Height * dpiY;
             double marginPx = s_isWindows11 ? 24 : 12;
@@ -240,7 +245,19 @@ namespace EarTrumpet.UI.Views
         private void Window_MouseLeave(object sender, MouseEventArgs e)
         {
             _isPointerInside = false;
+            if (Mouse.LeftButton != MouseButtonState.Pressed)
+            {
+                _isDraggingSlider = false;
+            }
             ResetHideTimer();
+        }
+
+        private void Window_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            _isPointerInside = false;
+            _isDraggingSlider = false;
+            BeginFadeOut();
+            e.Handled = true;
         }
 
         private void Slider_PreviewMouseDown(object sender, MouseButtonEventArgs e)
@@ -250,6 +267,12 @@ namespace EarTrumpet.UI.Views
         }
 
         private void Slider_PreviewMouseUp(object sender, MouseButtonEventArgs e)
+        {
+            _isDraggingSlider = false;
+            ResetHideTimer();
+        }
+
+        private void Slider_LostMouseCapture(object sender, MouseEventArgs e)
         {
             _isDraggingSlider = false;
             ResetHideTimer();

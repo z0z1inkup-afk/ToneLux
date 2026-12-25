@@ -115,13 +115,6 @@ namespace EarTrumpet.Interop.Helpers
                         return false;
                     }
 
-                    var expected = GetCurrentExeCommand();
-                    if (!string.IsNullOrWhiteSpace(expected) &&
-                        (!string.IsNullOrWhiteSpace(legacyVal) || !string.Equals(val?.Trim(), expected, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        SetRunAtStartup(true);
-                    }
-
                     return true;
                 }
             }

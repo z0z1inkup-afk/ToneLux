@@ -196,7 +196,7 @@
     <value>打開 ToneLux 浮動框</value>
   </data>
   <data name="SettingsUseLegacyEarTrumpetIcon" xml:space="preserve">
-    <value>使用經典 EarTrumpet 圖標</value>
+    <value>使用經典 ToneLux 圖標</value>
   </data>
   <data name="MoreCommandsAccessibleText" xml:space="preserve">
     <value>更多指令</value>
@@ -285,7 +285,7 @@
   <data name="CriticalFailureFontLookupHelpText" xml:space="preserve">
     <value>您的系統中有字型檔案毀損，造成 ToneLux 無法啟動。
 
-是否要開啟 [https://eartrumpet.app/jmp/fixfonts]？</value>
+是否要開啟 ToneLux 專案首頁以取得協助？</value>
   </data>
   <data name="ToggleMuteToolTip" xml:space="preserve">
     <value>切換靜音</value>
@@ -294,7 +294,7 @@
     <value>隱私政策</value>
   </data>
   <data name="PrivacyCheckboxText" xml:space="preserve">
-    <value>傳送當機報告給 EarTrumpet 團隊</value>
+    <value>傳送當機報告給 ToneLux 團隊</value>
   </data>
   <data name="ActionAdditionalText" xml:space="preserve">
     <value>且</value>
@@ -402,13 +402,13 @@
     <value>編輯</value>
   </data>
   <data name="EtaXmlFileText" xml:space="preserve">
-    <value>EarTrumpet 動作 XML</value>
+    <value>ToneLux 動作 XML</value>
   </data>
   <data name="EventTrigger_AddText" xml:space="preserve">
-    <value>EarTrumpet 啟動或結束時</value>
+    <value>ToneLux 啟動或結束時</value>
   </data>
   <data name="EventTrigger_LinkText" xml:space="preserve">
-    <value> EarTrumpet {Option}</value>
+    <value> ToneLux {Option}</value>
   </data>
   <data name="EveryAppText" xml:space="preserve">
     <value>每套應用程式</value>

@@ -111,11 +111,11 @@ namespace EarTrumpet.UI.Views
             }
         }
 
-        private static bool IsSliderControl(DependencyObject source)
+        private static bool IsNonDragInteractiveControl(DependencyObject source)
         {
             while (source != null)
             {
-                if (source is Thumb || source is Slider)
+                if (source is Thumb || source is Slider || source is ButtonBase)
                 {
                     return true;
                 }
@@ -126,7 +126,7 @@ namespace EarTrumpet.UI.Views
 
         private void AppList_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
-            if (IsSliderControl(e.OriginalSource as DependencyObject))
+            if (IsNonDragInteractiveControl(e.OriginalSource as DependencyObject))
             {
                 _draggedApp = null;
                 return;
@@ -135,6 +135,11 @@ namespace EarTrumpet.UI.Views
             _dragStartPoint = e.GetPosition(AppList);
             var itemContainer = (e.OriginalSource as DependencyObject)?.FindVisualParent<System.Windows.Controls.ListViewItem>();
             _draggedApp = itemContainer?.DataContext as IAppItemViewModel;
+        }
+
+        private void AppList_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            _draggedApp = null;
         }
 
         private void AppList_PreviewMouseMove(object sender, MouseEventArgs e)

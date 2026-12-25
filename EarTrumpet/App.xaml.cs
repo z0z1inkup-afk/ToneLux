@@ -199,6 +199,10 @@ namespace EarTrumpet
                 User32.SendMessage(hWndTooltip, User32.TTM_POPUP, IntPtr.Zero, IntPtr.Zero);
                 
                 CollectionViewModel.Default?.IncrementVolume(Math.Sign(wheelDelta) * 2);
+                if (Settings.ShowOsdOnVolumeAdjust && _flyoutViewModel.State == FlyoutViewState.Hidden && _playbackDeviceManager?.Default != null)
+                {
+                    _deviceSwitchOsd?.ShowForDevice(_playbackDeviceManager.Default, isRecording: false);
+                }
             }
         }
 
@@ -239,7 +243,7 @@ namespace EarTrumpet
                     MessageBoxResult.OK) == MessageBoxResult.OK)
                 {
                     Trace.WriteLine($"App OnCriticalFontLoadFailure OK");
-                    ProcessHelper.StartNoThrow("https://eartrumpet.app/jmp/fixfonts");
+                    ProcessHelper.StartNoThrow("https://github.com/z0z1inkup-afk/ToneLux");
                 }
                 Environment.Exit(0);
             }).Start();
@@ -367,7 +371,30 @@ namespace EarTrumpet
                 {
                     DisplayName = "Win11 经典右键菜单",
                     IsChecked = isClassic,
-                    Command = new RelayCommand(() => _ = new ContextMenuService().SetWin11ClassicMenuAsync(!isClassic))
+                    Command = new RelayCommand(async () =>
+                    {
+                        var result = await new ContextMenuService().SetWin11ClassicMenuAsync(!isClassic);
+                        if (result.Success)
+                        {
+                            var choice = MessageBox.Show(
+                                $"{result.Message}\n\n是否现在重启资源管理器以立即生效？",
+                                "ToneLux",
+                                MessageBoxButton.YesNo,
+                                MessageBoxImage.Question);
+                            if (choice == MessageBoxResult.Yes)
+                            {
+                                ContextMenuNative.RestartExplorer();
+                            }
+                        }
+                        else
+                        {
+                            MessageBox.Show(
+                                result.Message,
+                                "ToneLux",
+                                MessageBoxButton.OK,
+                                MessageBoxImage.Error);
+                        }
+                    })
                 });
             }
             cmChildren.Add(new ContextMenuItem
@@ -460,8 +487,14 @@ namespace EarTrumpet
                             _deviceSwitchOsd?.ShowForBrightness("主显示器（预览）", 75, null);
                         }
                     }),
-                new EarTrumpetShortcutsPageViewModel(Settings),
-                new SettingsTaskbarPageViewModel(_taskbarTransparencyManager, Settings),
+                new EarTrumpetShortcutsPageViewModel(Settings, _playbackDeviceManager, _recordingDeviceManager),
+                new SettingsTaskbarPageViewModel(
+                    _taskbarTransparencyManager,
+                    Settings,
+                    (title, desc, btn1, btn2, onConfirm) =>
+                    {
+                        viewModel?.ShowDialog(title, desc, btn1, btn2, onConfirm, null);
+                    }),
                 new SettingsContextMenuPageViewModel(
                     (title, desc, btn1, btn2, onConfirm) =>
                     {
@@ -512,6 +545,11 @@ namespace EarTrumpet
                 device.IsAbsMuted = false;
                 device.IncrementVolume(2);
             }
+
+            if (Settings.ShowOsdOnVolumeAdjust && _flyoutViewModel.State == FlyoutViewState.Hidden && _playbackDeviceManager?.Default != null)
+            {
+                _deviceSwitchOsd?.ShowForDevice(_playbackDeviceManager.Default, isRecording: false);
+            }
         }
 
         private void AbsoluteVolumeDecrement()
@@ -528,6 +566,11 @@ namespace EarTrumpet
                 {
                     device.IsAbsMuted = true;
                 }
+            }
+
+            if (Settings.ShowOsdOnVolumeAdjust && _flyoutViewModel.State == FlyoutViewState.Hidden && _playbackDeviceManager?.Default != null)
+            {
+                _deviceSwitchOsd?.ShowForDevice(_playbackDeviceManager.Default, isRecording: false);
             }
         }
 

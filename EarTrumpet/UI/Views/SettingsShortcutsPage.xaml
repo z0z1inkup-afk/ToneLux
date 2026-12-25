@@ -241,6 +241,53 @@
                                     Content="{Binding SwitchRecordingDeviceHotkey}"
                                     IsTabStop="False" />
                 </Grid>
+
+                <Border Style="{StaticResource SettingsCardDividerStyle}" />
+
+                <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="参与轮切的音频设备" />
+                <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="取消勾选显示器音频或虚拟声卡等不常用设备，按快捷键切换时将自动跳过（至少保留一个设备时才生效）" />
+
+                <StackPanel Margin="0,10,0,0" Visibility="{Binding HasPlaybackDevices, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Margin="0,0,0,4"
+                               Style="{StaticResource FluentFormLabelStyle}"
+                               Text="输出设备" />
+                    <ItemsControl ItemsSource="{Binding SwitchablePlaybackDevices}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <CheckBox Margin="0,4,18,4"
+                                          Content="{Binding DisplayName}"
+                                          IsChecked="{Binding IsIncluded, Mode=TwoWay}"
+                                          Style="{StaticResource FluentCheckBoxStyle}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+                <StackPanel Margin="0,8,0,0" Visibility="{Binding HasRecordingDevices, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Margin="0,0,0,4"
+                               Style="{StaticResource FluentFormLabelStyle}"
+                               Text="输入设备" />
+                    <ItemsControl ItemsSource="{Binding SwitchableRecordingDevices}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <CheckBox Margin="0,4,18,4"
+                                          Content="{Binding DisplayName}"
+                                          IsChecked="{Binding IsIncluded, Mode=TwoWay}"
+                                          Style="{StaticResource FluentCheckBoxStyle}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
             </StackPanel>
         </Border>
 

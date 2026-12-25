@@ -77,7 +77,8 @@
                        Theme:Brush.Foreground="Text" />
             <Button Grid.Column="1"
                     Command="{Binding RefreshMonitorsCommand}"
-                    Content="重新检测显示器"
+                    Content="{Binding RefreshButtonText}"
+                    IsEnabled="{Binding IsNotRefreshing}"
                     Style="{StaticResource FluentSecondaryButtonStyle}" />
         </Grid>
 
@@ -86,44 +87,51 @@
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
                     <Border Style="{StaticResource SettingsCardBorderStyle}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0"
-                                       Margin="0,0,14,0"
-                                       VerticalAlignment="Center"
-                                       FontFamily="Segoe MDL2 Assets"
-                                       FontSize="18"
-                                       Text="&#xE7F4;"
-                                       Theme:Brush.Foreground="Text" />
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock VerticalAlignment="Center"
-                                               Style="{StaticResource SettingsCardTitleStyle}"
-                                               Text="{Binding FriendlyName}" />
-                                    <Border Style="{StaticResource FluentBadgeBorderStyle}">
-                                        <TextBlock FontSize="11"
-                                                   Text="{Binding BackendLabel}"
-                                                   Theme:Brush.Foreground="Light=#FF5F5F5F, Dark=#FFC4C4C4, HighContrast=WindowText" />
-                                    </Border>
-                                    <Border Style="{StaticResource FluentBadgeBorderStyle}"
-                                            Visibility="{Binding IsPrimary, Converter={StaticResource BoolToVis}}">
-                                        <TextBlock FontSize="11"
-                                                   Text="主显示器"
-                                                   Theme:Brush.Foreground="SystemAccent" />
-                                    </Border>
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0"
+                                           Margin="0,0,14,0"
+                                           VerticalAlignment="Center"
+                                           FontFamily="Segoe MDL2 Assets"
+                                           FontSize="18"
+                                           Text="&#xE7F4;"
+                                           Theme:Brush.Foreground="Text" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock VerticalAlignment="Center"
+                                                   Style="{StaticResource SettingsCardTitleStyle}"
+                                                   Text="{Binding FriendlyName}" />
+                                        <Border Style="{StaticResource FluentBadgeBorderStyle}">
+                                            <TextBlock FontSize="11"
+                                                       Text="{Binding BackendLabel}"
+                                                       Theme:Brush.Foreground="Light=#FF5F5F5F, Dark=#FFC4C4C4, HighContrast=WindowText" />
+                                        </Border>
+                                        <Border Style="{StaticResource FluentBadgeBorderStyle}"
+                                                Visibility="{Binding IsPrimary, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock FontSize="11"
+                                                       Text="主显示器"
+                                                       Theme:Brush.Foreground="SystemAccent" />
+                                        </Border>
+                                    </StackPanel>
                                 </StackPanel>
-                            </StackPanel>
-                            <TextBlock Grid.Column="2"
-                                       VerticalAlignment="Center"
-                                       FontSize="15"
-                                       FontWeight="SemiBold"
-                                       Text="{Binding BrightnessText}"
-                                       Theme:Brush.Foreground="Text" />
-                        </Grid>
+                                <TextBlock Grid.Column="2"
+                                           VerticalAlignment="Center"
+                                           FontSize="15"
+                                           FontWeight="SemiBold"
+                                           Text="{Binding BrightnessText}"
+                                           Theme:Brush.Foreground="Text" />
+                            </Grid>
+                            <Slider Margin="32,10,0,0"
+                                    Maximum="100"
+                                    Minimum="0"
+                                    Style="{StaticResource FluentSettingsSliderStyle}"
+                                    Value="{Binding Brightness, Mode=TwoWay}" />
+                        </StackPanel>
                     </Border>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>

@@ -187,6 +187,12 @@ namespace EarTrumpet
             set => _settings.Set("DeviceSwitchOsdDurationMs", value);
         }
 
+        public bool ShowOsdOnVolumeAdjust
+        {
+            get => _settings.Get("ShowOsdOnVolumeAdjust", true);
+            set => _settings.Set("ShowOsdOnVolumeAdjust", value);
+        }
+
         public List<string> ExcludedSwitchDeviceIds
         {
             get => _settings.Get("ExcludedSwitchDeviceIds", new List<string>());

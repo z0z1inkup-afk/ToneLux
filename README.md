@@ -48,7 +48,7 @@
 ToneLux/
 ├── EarTrumpet/       # WPF 主程序（音频、亮度、OSD、SMTC、右键菜单管理与 Fluent 设置界面）
 ├── TaskbarTap/       # 原生 C++ x64 任务栏 XAML 引擎与宿主进程（ToneLux.TaskbarTap / TaskbarHost）
-├── EarTrumpet.vs15.sln
+├── ToneLux.sln
 ├── LICENSE
 └── README.md
 ```
@@ -69,7 +69,7 @@ ToneLux/
    ```
 2. 编译主程序（输出位于 `Build\Release\ToneLux.exe`）：
    ```powershell
-   msbuild EarTrumpet.vs15.sln /t:Restore /p:RestorePackagesConfig=true /p:Configuration=Release /p:Platform=x86
+   msbuild ToneLux.sln /t:Restore /p:RestorePackagesConfig=true /p:Configuration=Release /p:Platform=x86
    msbuild EarTrumpet\EarTrumpet.csproj /p:Configuration=Release /p:Platform=x86
    ```
 

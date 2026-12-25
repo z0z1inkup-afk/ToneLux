@@ -51,6 +51,41 @@
             </Grid>
         </Border>
 
+        <Border Style="{StaticResource SettingsCardBorderStyle}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="停留时长" />
+                    <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="设置悬浮提示框在无鼠标悬停操作时的自动隐藏时间（右键点击 OSD 可立即隐藏）" />
+                </StackPanel>
+                <ComboBox Grid.Column="1"
+                          Width="180"
+                          DisplayMemberPath="Label"
+                          ItemsSource="{Binding OsdDurationOptions}"
+                          SelectedValue="{Binding SelectedOsdDurationMs, Mode=TwoWay}"
+                          SelectedValuePath="Value" />
+            </Grid>
+        </Border>
+
+        <Border Style="{StaticResource SettingsCardBorderStyle}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="托盘滚轮与音量快捷键显示 OSD" />
+                    <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="主音量弹窗未打开时，在托盘图标上滚动滚轮或使用全局音量快捷键调节音量同步弹出 OSD" />
+                </StackPanel>
+                <CheckBox Grid.Column="1"
+                          IsChecked="{Binding ShowOsdOnVolumeAdjust, Mode=TwoWay}"
+                          Style="{StaticResource FluentToggleSwitchStyle}" />
+            </Grid>
+        </Border>
+
         <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" Text="效果预览" />
         <Border Style="{StaticResource SettingsCardBorderStyle}">
             <Grid>

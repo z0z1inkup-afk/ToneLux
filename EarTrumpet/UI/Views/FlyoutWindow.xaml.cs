@@ -242,7 +242,7 @@ namespace EarTrumpet.UI.Views
                     left = adjustedWorkingAreaRight - flyoutWidth;
                     break;
                 case WindowsTaskbar.Position.Top:
-                    top = adjustedWorkingAreaTop + xOffset;
+                    top = adjustedWorkingAreaTop + yOffset;
                     left = FlowDirection == FlowDirection.LeftToRight ? adjustedWorkingAreaRight - flyoutWidth - xOffset : adjustedWorkingAreaLeft + xOffset;
                     break;
                 case WindowsTaskbar.Position.Bottom:
@@ -259,7 +259,15 @@ namespace EarTrumpet.UI.Views
                 (int)flyoutHeight,
                 User32.WindowPosFlags.SWP_NOACTIVATE);
             _viewModel.UpdateWindowPos(top, left, flyoutHeight, flyoutWidth);
-            _mediaFlyoutWindow?.SyncWithFlyout(top, left, flyoutWidth, isFlyoutOpen: true, workingAreaTop: adjustedWorkingAreaTop + yOffset);
+            _mediaFlyoutWindow?.SyncWithFlyout(
+                top,
+                left,
+                flyoutWidth,
+                isFlyoutOpen: true,
+                workingAreaTop: adjustedWorkingAreaTop + yOffset,
+                placeBelow: taskbar.Location == WindowsTaskbar.Position.Top,
+                flyoutHeight: flyoutHeight,
+                workingAreaBottom: adjustedWorkingAreaBottom - yOffset);
         }
 
         private void EnableAcrylicIfApplicable(WindowsTaskbar.State taskbar)

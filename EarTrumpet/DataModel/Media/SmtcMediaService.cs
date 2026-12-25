@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Media.Imaging;
 using Windows.Media.Control;
@@ -25,6 +26,7 @@ namespace EarTrumpet.DataModel.Media
 
         private GlobalSystemMediaTransportControlsSessionManager _manager;
         private GlobalSystemMediaTransportControlsSession _currentSession;
+        private int _refreshVersion;
 
         public async Task InitializeAsync()
         {
@@ -34,6 +36,7 @@ namespace EarTrumpet.DataModel.Media
                 if (_manager == null) return;
 
                 _manager.CurrentSessionChanged += OnCurrentSessionChanged;
+                _manager.SessionsChanged += OnSessionsChanged;
                 AttachSession(_manager.GetCurrentSession());
             }
             catch (Exception ex)
@@ -45,6 +48,15 @@ namespace EarTrumpet.DataModel.Media
         private void OnCurrentSessionChanged(GlobalSystemMediaTransportControlsSessionManager sender, CurrentSessionChangedEventArgs args)
         {
             AttachSession(sender.GetCurrentSession());
+        }
+
+        private void OnSessionsChanged(GlobalSystemMediaTransportControlsSessionManager sender, SessionsChangedEventArgs args)
+        {
+            var current = sender.GetCurrentSession();
+            if (!ReferenceEquals(current, _currentSession))
+            {
+                AttachSession(current);
+            }
         }
 
         private void AttachSession(GlobalSystemMediaTransportControlsSession session)
@@ -73,6 +85,7 @@ namespace EarTrumpet.DataModel.Media
 
         public async Task RefreshMediaInfoAsync()
         {
+            int version = Interlocked.Increment(ref _refreshVersion);
             var session = _currentSession;
             if (session == null)
             {
@@ -83,6 +96,11 @@ namespace EarTrumpet.DataModel.Media
             try
             {
                 var props = await session.TryGetMediaPropertiesAsync();
+                if (version != Volatile.Read(ref _refreshVersion))
+                {
+                    return;
+                }
+
                 var playback = session.GetPlaybackInfo();
                 BitmapImage thumbnail = null;
 
@@ -90,8 +108,8 @@ namespace EarTrumpet.DataModel.Media
                 {
                     using (var stream = await props.Thumbnail.OpenReadAsync())
                     using (var netStream = stream.AsStreamForRead())
+                    using (var ms = new MemoryStream())
                     {
-                        var ms = new MemoryStream();
                         await netStream.CopyToAsync(ms);
                         ms.Position = 0;
 
@@ -105,11 +123,27 @@ namespace EarTrumpet.DataModel.Media
                     }
                 }
 
+                if (version != Volatile.Read(ref _refreshVersion))
+                {
+                    return;
+                }
+
+                string title = !string.IsNullOrWhiteSpace(props?.Title)
+                    ? props.Title
+                    : (!string.IsNullOrWhiteSpace(props?.AlbumTitle) ? props.AlbumTitle : string.Empty);
+                string artist = props?.Artist ?? string.Empty;
+                bool hasSession = !string.IsNullOrWhiteSpace(title) || !string.IsNullOrWhiteSpace(artist);
+                if (string.IsNullOrWhiteSpace(title) && !string.IsNullOrWhiteSpace(artist))
+                {
+                    title = artist;
+                    artist = string.Empty;
+                }
+
                 MediaInfoChanged?.Invoke(new SmtcMediaInfo
                 {
-                    HasSession = !string.IsNullOrWhiteSpace(props?.Title),
-                    Title = props?.Title ?? "",
-                    Artist = props?.Artist ?? "",
+                    HasSession = hasSession,
+                    Title = title,
+                    Artist = artist,
                     SourceAppId = session.SourceAppUserModelId ?? "",
                     IsPlaying = playback?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing,
                     CanPrevious = playback?.Controls?.IsPreviousEnabled ?? true,
@@ -120,6 +154,14 @@ namespace EarTrumpet.DataModel.Media
             catch (Exception ex)
             {
                 Trace.WriteLine($"SmtcMediaService RefreshMediaInfoAsync error: {ex}");
+                if (version == Volatile.Read(ref _refreshVersion))
+                {
+                    var active = _manager?.GetCurrentSession();
+                    if (active == null || ReferenceEquals(active, session))
+                    {
+                        MediaInfoChanged?.Invoke(new SmtcMediaInfo { HasSession = false });
+                    }
+                }
             }
         }
 

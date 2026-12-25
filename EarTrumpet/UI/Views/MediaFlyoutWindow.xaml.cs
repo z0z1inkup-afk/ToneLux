@@ -64,7 +64,15 @@ namespace EarTrumpet.UI.Views
             Opacity = 1;
         }
 
-        public void SyncWithFlyout(double flyoutTop, double flyoutLeft, double flyoutWidth, bool isFlyoutOpen, double workingAreaTop = 0)
+        public void SyncWithFlyout(
+            double flyoutTop,
+            double flyoutLeft,
+            double flyoutWidth,
+            bool isFlyoutOpen,
+            double workingAreaTop = 0,
+            bool placeBelow = false,
+            double flyoutHeight = 0,
+            double workingAreaBottom = 0)
         {
             try
             {
@@ -87,14 +95,30 @@ namespace EarTrumpet.UI.Views
                     Initialize();
                 }
 
-                double dpiY = this.DpiY();
+                double dpiY;
+                if (!DisplayConfig.TryGetMonitorDpiScale((int)(flyoutLeft + flyoutWidth / 2.0), (int)(flyoutTop + Math.Max(1.0, flyoutHeight / 2.0)), out _, out dpiY))
+                {
+                    dpiY = this.DpiY();
+                }
                 double cardHeightPx = Height * dpiY;
                 double gapPx = 8 * dpiY;
-                double cardTop = flyoutTop - cardHeightPx - gapPx;
-                double minTop = Math.Max(4 * dpiY, workingAreaTop);
-                if (cardTop < minTop)
+                double cardTop;
+                if (placeBelow)
                 {
-                    cardTop = minTop;
+                    cardTop = flyoutTop + flyoutHeight + gapPx;
+                    if (workingAreaBottom > 0 && cardTop + cardHeightPx > workingAreaBottom)
+                    {
+                        cardTop = Math.Max(workingAreaTop, workingAreaBottom - cardHeightPx);
+                    }
+                }
+                else
+                {
+                    cardTop = flyoutTop - cardHeightPx - gapPx;
+                    double minTop = Math.Max(4 * dpiY, workingAreaTop);
+                    if (cardTop < minTop)
+                    {
+                        cardTop = minTop;
+                    }
                 }
 
                 ScreenBoundsPx = new Rect(flyoutLeft, cardTop, flyoutWidth, cardHeightPx);

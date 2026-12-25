@@ -8,6 +8,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
+using System.Windows.Threading;
 
 namespace EarTrumpet.UI.ViewModels
 {
@@ -36,6 +37,7 @@ namespace EarTrumpet.UI.ViewModels
         private readonly Action<string, string, string, string, string, Action, Action> _showThreeButtonDialog;
         private readonly List<ContextMenuItemViewModel> _allItems = new List<ContextMenuItemViewModel>();
         private readonly List<ContextMenuItemViewModel> _analyzedItems = new List<ContextMenuItemViewModel>();
+        private readonly DispatcherTimer _searchDebounceTimer;
         private CancellationTokenSource _scanCts;
         private bool _hasLoadedOnce;
         private bool _isSyncingWin11Switch;
@@ -366,7 +368,16 @@ namespace EarTrumpet.UI.ViewModels
                     _searchText = value ?? string.Empty;
                     RaisePropertyChanged(nameof(SearchText));
                     RaisePropertyChanged(nameof(HasSearchText));
-                    ApplyFilter();
+                    if (string.IsNullOrEmpty(_searchText))
+                    {
+                        _searchDebounceTimer.Stop();
+                        ApplyFilter();
+                    }
+                    else
+                    {
+                        _searchDebounceTimer.Stop();
+                        _searchDebounceTimer.Start();
+                    }
                 }
             }
         }
@@ -383,6 +394,8 @@ namespace EarTrumpet.UI.ViewModels
                 {
                     _isLoading = value;
                     RaisePropertyChanged(nameof(IsLoading));
+                    RaisePropertyChanged(nameof(CanRefresh));
+                    RaisePropertyChanged(nameof(RefreshButtonText));
                 }
             }
         }
@@ -397,9 +410,13 @@ namespace EarTrumpet.UI.ViewModels
                 {
                     _isBusy = value;
                     RaisePropertyChanged(nameof(IsBusy));
+                    RaisePropertyChanged(nameof(CanRefresh));
                 }
             }
         }
+
+        public bool CanRefresh => !_isLoading && !_isBusy;
+        public string RefreshButtonText => _isLoading ? "正在扫描..." : "重新扫描";
 
         private bool _needsExplorerRestart;
         public bool NeedsExplorerRestart
@@ -633,6 +650,15 @@ namespace EarTrumpet.UI.ViewModels
             _service = new ContextMenuService();
             _showConfirmDialog = showConfirmDialog;
             _showThreeButtonDialog = showThreeButtonDialog;
+            _searchDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+            _searchDebounceTimer.Tick += (_, __) =>
+            {
+                _searchDebounceTimer.Stop();
+                if (!_disposed)
+                {
+                    ApplyFilter();
+                }
+            };
 
             Title = "右键菜单";
             Glyph = "\xE8FD";
@@ -1783,14 +1809,26 @@ namespace EarTrumpet.UI.ViewModels
             }
 
             bool replacesTerminal = !string.IsNullOrWhiteSpace(item.Definition.ReplacedSystemClsid);
-            if (replacesTerminal && _showConfirmDialog != null)
+            if (_showConfirmDialog != null)
             {
-                _showConfirmDialog(
-                    "删除自定义右键菜单",
-                    $"确定要删除「{item.DisplayName}」吗？\n\n同时将自动恢复系统原版「{item.Definition.ReplacedSystemName ?? "在终端中打开"}」（重启资源管理器后生效）。",
-                    "删除并恢复原版",
-                    "取消",
-                    () => _ = ExecuteDeleteCustomItemAsync(item, restoreReplacedSystem: true));
+                if (replacesTerminal)
+                {
+                    _showConfirmDialog(
+                        "删除自定义右键菜单",
+                        $"确定要删除「{item.DisplayName}」吗？\n\n同时将自动恢复系统原版「{item.Definition.ReplacedSystemName ?? "在终端中打开"}」（重启资源管理器后生效）。",
+                        "删除并恢复原版",
+                        "取消",
+                        () => _ = ExecuteDeleteCustomItemAsync(item, restoreReplacedSystem: true));
+                }
+                else
+                {
+                    _showConfirmDialog(
+                        "删除自定义右键菜单",
+                        $"确定要删除自定义右键菜单「{item.DisplayName}」吗？\n\n删除后将从注册表移除该自定义菜单项。",
+                        "确认删除",
+                        "取消",
+                        () => _ = ExecuteDeleteCustomItemAsync(item, restoreReplacedSystem: false));
+                }
                 return;
             }
 
@@ -1824,6 +1862,7 @@ namespace EarTrumpet.UI.ViewModels
         public void Dispose()
         {
             _disposed = true;
+            _searchDebounceTimer.Stop();
             _scanCts?.Cancel();
             _scanCts?.Dispose();
         }

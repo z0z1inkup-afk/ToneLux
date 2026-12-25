@@ -19,6 +19,7 @@ namespace EarTrumpet.Interop
         private const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
         private const uint MONITORINFOF_PRIMARY = 0x00000001;
         private const uint QDC_ONLY_ACTIVE_PATHS = 0x00000002;
+        private const int MDT_EFFECTIVE_DPI = 0;
 
         private const int DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME = 1;
         private const int DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME = 2;
@@ -147,6 +148,9 @@ namespace EarTrumpet.Interop
         [DllImport("user32.dll")]
         private static extern IntPtr MonitorFromPoint(User32.POINT pt, uint dwFlags);
 
+        [DllImport("shcore.dll")]
+        private static extern int GetDpiForMonitor(IntPtr hmonitor, int dpiType, out uint dpiX, out uint dpiY);
+
         [DllImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr lprcClip, MonitorEnumProc lpfnEnum, IntPtr dwData);
@@ -183,6 +187,31 @@ namespace EarTrumpet.Interop
                 return MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
             }
             return IntPtr.Zero;
+        }
+
+        public static bool TryGetMonitorDpiScale(int pointX, int pointY, out double scaleX, out double scaleY)
+        {
+            scaleX = 1.0;
+            scaleY = 1.0;
+
+            try
+            {
+                var hMonitor = MonitorFromPoint(new User32.POINT { x = pointX, y = pointY }, MONITOR_DEFAULTTONEAREST);
+                if (hMonitor != IntPtr.Zero && GetDpiForMonitor(hMonitor, MDT_EFFECTIVE_DPI, out uint dpiX, out uint dpiY) == 0 && dpiX > 0 && dpiY > 0)
+                {
+                    scaleX = dpiX / 96.0;
+                    scaleY = dpiY / 96.0;
+                    return true;
+                }
+            }
+            catch (DllNotFoundException)
+            {
+            }
+            catch (EntryPointNotFoundException)
+            {
+            }
+
+            return false;
         }
 
         public static List<DisplayMonitorInfo> EnumerateActiveMonitors()

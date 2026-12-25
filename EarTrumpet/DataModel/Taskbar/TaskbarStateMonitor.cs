@@ -17,6 +17,8 @@ namespace EarTrumpet.DataModel.Taskbar
 
     public sealed class TaskbarStateMonitor : IDisposable
     {
+        private static readonly bool s_isWindows11 = TaskbarComposition.GetOsBuildNumber() >= 22000;
+
         private readonly List<IntPtr> _hooks = new List<IntPtr>();
         private readonly TaskbarComposition.WinEventDelegate _winEventProc;
         private readonly DispatcherTimer _debounceTimer;
@@ -243,7 +245,11 @@ namespace EarTrumpet.DataModel.Taskbar
 
             bool isStartOpened = settings.StartOpened.Enabled &&
                 (string.Equals(fgProcess, "StartMenuExperienceHost", StringComparison.OrdinalIgnoreCase) ||
-                 string.Equals(fgProcess, "ShellExperienceHost", StringComparison.OrdinalIgnoreCase));
+                 (!s_isWindows11 && string.Equals(fgProcess, "ShellExperienceHost", StringComparison.OrdinalIgnoreCase)));
+
+            IntPtr fgMonitor = fgHwnd != IntPtr.Zero
+                ? TaskbarComposition.MonitorFromWindow(fgHwnd, TaskbarComposition.MONITOR_DEFAULTTONEAREST)
+                : IntPtr.Zero;
 
             var visibleMonitors = new HashSet<IntPtr>();
             var maximizedMonitors = new HashSet<IntPtr>();
@@ -259,6 +265,7 @@ namespace EarTrumpet.DataModel.Taskbar
             foreach (var tb in taskbars)
             {
                 TaskbarDynamicState hitState = TaskbarDynamicState.Desktop;
+                bool matchFgMonitor = !settings.PerMonitorEvaluation || fgMonitor == IntPtr.Zero || fgMonitor == tb.HMonitor;
 
                 if (isBatterySaver)
                 {
@@ -268,11 +275,11 @@ namespace EarTrumpet.DataModel.Taskbar
                 {
                     hitState = TaskbarDynamicState.TaskViewOpened;
                 }
-                else if (isSearchOpened)
+                else if (isSearchOpened && matchFgMonitor)
                 {
                     hitState = TaskbarDynamicState.SearchOpened;
                 }
-                else if (isStartOpened)
+                else if (isStartOpened && matchFgMonitor)
                 {
                     hitState = TaskbarDynamicState.StartOpened;
                 }
@@ -373,6 +380,8 @@ namespace EarTrumpet.DataModel.Taskbar
             }
 
             int currentPid = Process.GetCurrentProcess().Id;
+            bool hasCustomIgnored = ignored.Count > 1 || (ignored.Count == 1 && !ignored.Contains("ToneLux"));
+            var pidNameCache = hasCustomIgnored ? new Dictionary<uint, string>() : null;
 
             TaskbarComposition.EnumWindows((hWnd, _) =>
             {
@@ -426,10 +435,17 @@ namespace EarTrumpet.DataModel.Taskbar
                     return true;
                 }
 
-                string procName = TaskbarComposition.TryGetProcessName(pid);
-                if (!string.IsNullOrEmpty(procName) && ignored.Contains(procName))
+                if (hasCustomIgnored)
                 {
-                    return true;
+                    if (!pidNameCache.TryGetValue(pid, out string procName))
+                    {
+                        procName = TaskbarComposition.TryGetProcessName(pid) ?? string.Empty;
+                        pidNameCache[pid] = procName;
+                    }
+                    if (!string.IsNullOrEmpty(procName) && ignored.Contains(procName))
+                    {
+                        return true;
+                    }
                 }
 
                 IntPtr hMon = TaskbarComposition.MonitorFromWindow(hWnd, TaskbarComposition.MONITOR_DEFAULTTONEAREST);

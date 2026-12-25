@@ -196,7 +196,7 @@
     <value>Open Taskbar flyout</value>
   </data>
   <data name="SettingsUseLegacyEarTrumpetIcon" xml:space="preserve">
-    <value>Use legacy EarTrumpet icon</value>
+    <value>Use legacy ToneLux icon</value>
   </data>
   <data name="MoreCommandsAccessibleText" xml:space="preserve">
     <value>More commands</value>
@@ -285,7 +285,7 @@
   <data name="CriticalFailureFontLookupHelpText" xml:space="preserve">
     <value>A broken font on your system is preventing ToneLux from starting.
 
-Open [https://eartrumpet.app/jmp/fixfonts] now?</value>
+Open the ToneLux project page now for help?</value>
   </data>
   <data name="ToggleMuteToolTip" xml:space="preserve">
     <value>Toggle mute</value>
@@ -294,7 +294,7 @@ Open [https://eartrumpet.app/jmp/fixfonts] now?</value>
     <value>Privacy policy</value>
   </data>
   <data name="PrivacyCheckboxText" xml:space="preserve">
-    <value>Send crash data to the EarTrumpet team</value>
+    <value>Send crash data to the ToneLux team</value>
   </data>
   <data name="ActionAdditionalText" xml:space="preserve">
     <value>and</value>
@@ -402,13 +402,13 @@ Open [https://eartrumpet.app/jmp/fixfonts] now?</value>
     <value>Edit</value>
   </data>
   <data name="EtaXmlFileText" xml:space="preserve">
-    <value>EarTrumpet Actions XML</value>
+    <value>ToneLux Actions XML</value>
   </data>
   <data name="EventTrigger_AddText" xml:space="preserve">
-    <value>EarTrumpet starts or ends</value>
+    <value>ToneLux starts or ends</value>
   </data>
   <data name="EventTrigger_LinkText" xml:space="preserve">
-    <value> EarTrumpet {Option}</value>
+    <value> ToneLux {Option}</value>
   </data>
   <data name="EveryAppText" xml:space="preserve">
     <value>Every app</value>

@@ -17,6 +17,7 @@ namespace EarTrumpet.UI.ViewModels
 
         public List<OsdOption<OsdPosition>> OsdPositionOptions { get; }
         public List<OsdOption<OsdScreenMode>> OsdScreenModeOptions { get; }
+        public List<OsdOption<int>> OsdDurationOptions { get; }
 
         public OsdPosition SelectedOsdPosition
         {
@@ -40,6 +41,32 @@ namespace EarTrumpet.UI.ViewModels
                 {
                     _settings.DeviceSwitchOsdScreenMode = value;
                     RaisePropertyChanged(nameof(SelectedOsdScreenMode));
+                }
+            }
+        }
+
+        public int SelectedOsdDurationMs
+        {
+            get => _settings.DeviceSwitchOsdDurationMs;
+            set
+            {
+                if (_settings.DeviceSwitchOsdDurationMs != value)
+                {
+                    _settings.DeviceSwitchOsdDurationMs = value;
+                    RaisePropertyChanged(nameof(SelectedOsdDurationMs));
+                }
+            }
+        }
+
+        public bool ShowOsdOnVolumeAdjust
+        {
+            get => _settings.ShowOsdOnVolumeAdjust;
+            set
+            {
+                if (_settings.ShowOsdOnVolumeAdjust != value)
+                {
+                    _settings.ShowOsdOnVolumeAdjust = value;
+                    RaisePropertyChanged(nameof(ShowOsdOnVolumeAdjust));
                 }
             }
         }
@@ -71,6 +98,24 @@ namespace EarTrumpet.UI.ViewModels
                 new OsdOption<OsdScreenMode> { Value = OsdScreenMode.PrimaryScreen, Label = "主屏幕" },
                 new OsdOption<OsdScreenMode> { Value = OsdScreenMode.CursorScreen, Label = "鼠标所在屏幕" },
             };
+
+            OsdDurationOptions = new List<OsdOption<int>>
+            {
+                new OsdOption<int> { Value = 1200, Label = "1.2 秒" },
+                new OsdOption<int> { Value = 1800, Label = "1.8 秒" },
+                new OsdOption<int> { Value = 2500, Label = "2.5 秒（默认）" },
+                new OsdOption<int> { Value = 4000, Label = "4.0 秒" },
+                new OsdOption<int> { Value = 6000, Label = "6.0 秒" },
+            };
+            int currentDuration = _settings.DeviceSwitchOsdDurationMs;
+            if (!OsdDurationOptions.Exists(opt => opt.Value == currentDuration))
+            {
+                OsdDurationOptions.Add(new OsdOption<int>
+                {
+                    Value = currentDuration,
+                    Label = $"{currentDuration / 1000.0:0.0} 秒（自定义）"
+                });
+            }
 
             PreviewAudioOsdCommand = new RelayCommand(() => previewAudioOsd?.Invoke());
             PreviewBrightnessOsdCommand = new RelayCommand(() => previewBrightnessOsd?.Invoke());

@@ -298,7 +298,8 @@
                     <Button Grid.Column="1"
                             Margin="0,0,8,0"
                             Command="{Binding RefreshCommand}"
-                            Content="重新扫描"
+                            Content="{Binding RefreshButtonText}"
+                            IsEnabled="{Binding CanRefresh}"
                             Style="{StaticResource FluentSecondaryButtonStyle}" />
                     <Button Grid.Column="2"
                             Command="{Binding RestartExplorerCommand}"

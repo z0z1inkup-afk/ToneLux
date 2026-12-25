@@ -13,6 +13,7 @@ namespace EarTrumpet.UI.ViewModels
         private readonly TaskbarTransparencyManager _manager;
         private readonly AppSettings _settings;
         private readonly DispatcherTimer _saveDebounceTimer;
+        private readonly Action<string, string, string, string, Action> _confirmDialog;
 
         private TaskbarTransparencySettings _workingCopy;
         private bool _isSyncing;
@@ -115,10 +116,14 @@ namespace EarTrumpet.UI.ViewModels
             }
         }
 
-        public SettingsTaskbarPageViewModel(TaskbarTransparencyManager manager, AppSettings settings) : base(null)
+        public SettingsTaskbarPageViewModel(
+            TaskbarTransparencyManager manager,
+            AppSettings settings,
+            Action<string, string, string, string, Action> confirmDialog = null) : base(null)
         {
             _manager = manager;
             _settings = settings;
+            _confirmDialog = confirmDialog;
 
             Title = "任务栏透明";
             Glyph = "\xE737";
@@ -225,10 +230,27 @@ namespace EarTrumpet.UI.ViewModels
 
         private void ExecuteResetDefaults()
         {
-            _saveDebounceTimer.Stop();
-            _manager?.RestoreDefaults();
-            LoadFromSettings();
-            OnManagerStatusChanged();
+            Action applyReset = () =>
+            {
+                _saveDebounceTimer.Stop();
+                _manager?.RestoreDefaults();
+                LoadFromSettings();
+                OnManagerStatusChanged();
+            };
+
+            if (_confirmDialog != null)
+            {
+                _confirmDialog(
+                    "恢复默认任务栏设置",
+                    "此操作将重置任务栏透明总开关、7 个场景外观规则、自定义颜色及忽略进程列表为默认配置，确定继续吗？",
+                    "恢复默认",
+                    "取消",
+                    applyReset);
+            }
+            else
+            {
+                applyReset();
+            }
         }
 
         private void SchedulePersist()

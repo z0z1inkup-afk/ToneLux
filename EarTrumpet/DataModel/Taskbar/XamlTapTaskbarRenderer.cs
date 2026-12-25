@@ -5,12 +5,15 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace EarTrumpet.DataModel.Taskbar
 {
     public sealed class XamlTapTaskbarRenderer : ITaskbarRenderer
     {
+        private static int s_pipeSequence;
+
         private readonly string _pipeName;
         private Process _hostProcess;
         private NamedPipeClientStream _pipe;
@@ -45,7 +48,8 @@ namespace EarTrumpet.DataModel.Taskbar
 
         public XamlTapTaskbarRenderer()
         {
-            _pipeName = $"ToneLux.TaskbarTap.{Process.GetCurrentProcess().Id}";
+            int seq = Interlocked.Increment(ref s_pipeSequence);
+            _pipeName = $"ToneLux.TaskbarTap.{Process.GetCurrentProcess().Id}.{seq}";
         }
 
         public static bool IsHostAvailable()
