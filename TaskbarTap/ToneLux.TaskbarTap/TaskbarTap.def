@@ -1,0 +1,4 @@
+LIBRARY ToneLux.TaskbarTap.x64.dll
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE
