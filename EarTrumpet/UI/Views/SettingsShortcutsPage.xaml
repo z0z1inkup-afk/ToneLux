@@ -10,234 +10,128 @@
         </ResourceDictionary>
     </UserControl.Resources>
     <StackPanel Orientation="Vertical">
-        <!-- 音频控制分组 -->
+        <TextBlock Margin="2,0,0,12"
+                   Style="{StaticResource SettingsCardDescriptionStyle}"
+                   Text="点击右侧键框录入组合键，按 Backspace 或 Esc 清除。" />
+
+        <!-- 音频与窗口 -->
         <TextBlock Margin="2,0,0,8"
                    Style="{StaticResource SettingsSectionHeaderStyle}"
-                   Text="音频控制" />
+                   Text="音频与窗口" />
 
         <Border Style="{StaticResource SettingsCardBorderStyle}">
             <StackPanel>
-                <!-- 打开 EarTrumpet -->
-                <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="{x:Static resx:Resources.SettingsOpenEarTrumpetText}" />
-                <Grid Margin="0,8,0,0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
+                <Grid MinHeight="34">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="120" />
+                        <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock VerticalAlignment="Center"
-                               Style="{StaticResource SettingsCardDescriptionStyle}"
-                               Text="{x:Static resx:Resources.DefaultHotkeyDescriptionText}" />
-                    <TextBlock Grid.Column="1"
-                               VerticalAlignment="Center"
                                Style="{StaticResource SettingsCardTitleStyle}"
-                               Text="{Binding DefaultHotKey}" />
-                    <TextBlock Grid.Row="1"
-                               Margin="0,8,0,0"
-                               VerticalAlignment="Center"
-                               Style="{StaticResource SettingsCardDescriptionStyle}"
-                               Text="{x:Static resx:Resources.HotkeyDescriptionText}" />
-                    <ContentControl Grid.Row="1"
-                                    Grid.Column="1"
-                                    Margin="0,8,0,0"
+                               Text="{x:Static resx:Resources.SettingsOpenEarTrumpetText}" />
+                    <ContentControl Grid.Column="1"
+                                    VerticalAlignment="Center"
                                     Content="{Binding OpenFlyoutHotkey}"
                                     IsTabStop="False" />
                 </Grid>
 
                 <Border Style="{StaticResource SettingsCardDividerStyle}" />
 
-                <!-- 打开音量合成器 -->
-                <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="{x:Static resx:Resources.SettingsOpenMixerText}" />
-                <Grid Margin="0,8,0,0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
+                <Grid MinHeight="34">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="120" />
+                        <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock VerticalAlignment="Center"
-                               Style="{StaticResource SettingsCardDescriptionStyle}"
-                               Text="{x:Static resx:Resources.DefaultHotkeyDescriptionText}" />
-                    <TextBlock Grid.Column="1"
-                               VerticalAlignment="Center"
                                Style="{StaticResource SettingsCardTitleStyle}"
-                               Text="{Binding DefaultMixerHotKey}" />
-                    <TextBlock Grid.Row="1"
-                               Margin="0,8,0,0"
-                               VerticalAlignment="Center"
-                               Style="{StaticResource SettingsCardDescriptionStyle}"
-                               Text="{x:Static resx:Resources.HotkeyDescriptionText}" />
-                    <ContentControl Grid.Row="1"
-                                    Grid.Column="1"
-                                    Margin="0,8,0,0"
+                               Text="{x:Static resx:Resources.SettingsOpenMixerText}" />
+                    <ContentControl Grid.Column="1"
+                                    VerticalAlignment="Center"
                                     Content="{Binding OpenMixerHotkey}"
                                     IsTabStop="False" />
                 </Grid>
 
                 <Border Style="{StaticResource SettingsCardDividerStyle}" />
 
-                <!-- 打开设置 -->
-                <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="{x:Static resx:Resources.SettingsOpenSettingsText}" />
-                <Grid Margin="0,8,0,0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
+                <Grid MinHeight="34">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="120" />
+                        <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock VerticalAlignment="Center"
-                               Style="{StaticResource SettingsCardDescriptionStyle}"
-                               Text="{x:Static resx:Resources.DefaultHotkeyDescriptionText}" />
-                    <TextBlock Grid.Column="1"
-                               VerticalAlignment="Center"
                                Style="{StaticResource SettingsCardTitleStyle}"
-                               Text="{Binding DefaultSettingsHotKey}" />
-                    <TextBlock Grid.Row="1"
-                               Margin="0,8,0,0"
-                               VerticalAlignment="Center"
-                               Style="{StaticResource SettingsCardDescriptionStyle}"
-                               Text="{x:Static resx:Resources.HotkeyDescriptionText}" />
-                    <ContentControl Grid.Row="1"
-                                    Grid.Column="1"
-                                    Margin="0,8,0,0"
+                               Text="{x:Static resx:Resources.SettingsOpenSettingsText}" />
+                    <ContentControl Grid.Column="1"
+                                    VerticalAlignment="Center"
                                     Content="{Binding OpenSettingsHotkey}"
                                     IsTabStop="False" />
                 </Grid>
 
                 <Border Style="{StaticResource SettingsCardDividerStyle}" />
 
-                <!-- 提高所有设备音量 -->
-                <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="{x:Static resx:Resources.SettingsAbsoluteVolumeUpText}" />
-                <Grid Margin="0,8,0,0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
+                <Grid MinHeight="34">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="120" />
+                        <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock VerticalAlignment="Center"
-                               Style="{StaticResource SettingsCardDescriptionStyle}"
-                               Text="{x:Static resx:Resources.DefaultHotkeyDescriptionText}" />
-                    <TextBlock Grid.Column="1"
-                               VerticalAlignment="Center"
                                Style="{StaticResource SettingsCardTitleStyle}"
-                               Text="{Binding DefaultAbsoluteVolumeUpHotkey}" />
-                    <TextBlock Grid.Row="1"
-                               Margin="0,8,0,0"
-                               VerticalAlignment="Center"
-                               Style="{StaticResource SettingsCardDescriptionStyle}"
-                               Text="{x:Static resx:Resources.HotkeyDescriptionText}" />
-                    <ContentControl Grid.Row="1"
-                                    Grid.Column="1"
-                                    Margin="0,8,0,0"
+                               Text="{x:Static resx:Resources.SettingsAbsoluteVolumeUpText}" />
+                    <ContentControl Grid.Column="1"
+                                    VerticalAlignment="Center"
                                     Content="{Binding AbsoluteVolumeUpHotkey}"
                                     IsTabStop="False" />
                 </Grid>
 
                 <Border Style="{StaticResource SettingsCardDividerStyle}" />
 
-                <!-- 降低所有设备音量 -->
-                <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="{x:Static resx:Resources.SettingsAbsoluteVolumeDownText}" />
-                <Grid Margin="0,8,0,0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
+                <Grid MinHeight="34">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="120" />
+                        <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock VerticalAlignment="Center"
-                               Style="{StaticResource SettingsCardDescriptionStyle}"
-                               Text="{x:Static resx:Resources.DefaultHotkeyDescriptionText}" />
-                    <TextBlock Grid.Column="1"
-                               VerticalAlignment="Center"
                                Style="{StaticResource SettingsCardTitleStyle}"
-                               Text="{Binding DefaultAbsoluteVolumeDownHotkey}" />
-                    <TextBlock Grid.Row="1"
-                               Margin="0,8,0,0"
-                               VerticalAlignment="Center"
-                               Style="{StaticResource SettingsCardDescriptionStyle}"
-                               Text="{x:Static resx:Resources.HotkeyDescriptionText}" />
-                    <ContentControl Grid.Row="1"
-                                    Grid.Column="1"
-                                    Margin="0,8,0,0"
+                               Text="{x:Static resx:Resources.SettingsAbsoluteVolumeDownText}" />
+                    <ContentControl Grid.Column="1"
+                                    VerticalAlignment="Center"
                                     Content="{Binding AbsoluteVolumeDownHotkey}"
                                     IsTabStop="False" />
                 </Grid>
             </StackPanel>
         </Border>
 
-        <!-- 设备切换分组 -->
+        <!-- 设备切换 -->
         <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" Text="设备切换" />
 
         <Border Style="{StaticResource SettingsCardBorderStyle}">
             <StackPanel>
-                <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="切换默认输出设备" />
-                <Grid Margin="0,8,0,0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
+                <Grid MinHeight="34">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="120" />
+                        <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock VerticalAlignment="Center"
-                               Style="{StaticResource SettingsCardDescriptionStyle}"
-                               Text="{x:Static resx:Resources.DefaultHotkeyDescriptionText}" />
-                    <TextBlock Grid.Column="1"
-                               VerticalAlignment="Center"
                                Style="{StaticResource SettingsCardTitleStyle}"
-                               Text="{Binding DefaultSwitchPlaybackDeviceHotkey}" />
-                    <TextBlock Grid.Row="1"
-                               Margin="0,8,0,0"
-                               VerticalAlignment="Center"
-                               Style="{StaticResource SettingsCardDescriptionStyle}"
-                               Text="{x:Static resx:Resources.HotkeyDescriptionText}" />
-                    <ContentControl Grid.Row="1"
-                                    Grid.Column="1"
-                                    Margin="0,8,0,0"
+                               Text="切换默认输出设备" />
+                    <ContentControl Grid.Column="1"
+                                    VerticalAlignment="Center"
                                     Content="{Binding SwitchPlaybackDeviceHotkey}"
                                     IsTabStop="False" />
                 </Grid>
 
                 <Border Style="{StaticResource SettingsCardDividerStyle}" />
 
-                <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="切换默认输入设备" />
-                <Grid Margin="0,8,0,0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
+                <Grid MinHeight="34">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="120" />
+                        <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock VerticalAlignment="Center"
-                               Style="{StaticResource SettingsCardDescriptionStyle}"
-                               Text="{x:Static resx:Resources.DefaultHotkeyDescriptionText}" />
-                    <TextBlock Grid.Column="1"
-                               VerticalAlignment="Center"
                                Style="{StaticResource SettingsCardTitleStyle}"
-                               Text="{Binding DefaultSwitchRecordingDeviceHotkey}" />
-                    <TextBlock Grid.Row="1"
-                               Margin="0,8,0,0"
-                               VerticalAlignment="Center"
-                               Style="{StaticResource SettingsCardDescriptionStyle}"
-                               Text="{x:Static resx:Resources.HotkeyDescriptionText}" />
-                    <ContentControl Grid.Row="1"
-                                    Grid.Column="1"
-                                    Margin="0,8,0,0"
+                               Text="切换默认输入设备" />
+                    <ContentControl Grid.Column="1"
+                                    VerticalAlignment="Center"
                                     Content="{Binding SwitchRecordingDeviceHotkey}"
                                     IsTabStop="False" />
                 </Grid>
@@ -245,7 +139,8 @@
                 <Border Style="{StaticResource SettingsCardDividerStyle}" />
 
                 <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="参与轮切的音频设备" />
-                <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="取消勾选显示器音频或虚拟声卡等不常用设备，按快捷键切换时将自动跳过（至少保留一个设备时才生效）" />
+                <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}"
+                           Text="取消勾选不常用设备，按快捷键切换时自动跳过" />
 
                 <StackPanel Margin="0,10,0,0" Visibility="{Binding HasPlaybackDevices, Converter={StaticResource BoolToVis}}">
                     <TextBlock Margin="0,0,0,4"
@@ -291,68 +186,70 @@
             </StackPanel>
         </Border>
 
-        <!-- 显示器亮度分组 -->
-        <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" Text="显示器亮度" />
+        <!-- 显示器与系统 -->
+        <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" Text="显示器与系统" />
 
         <Border Style="{StaticResource SettingsCardBorderStyle}">
             <StackPanel>
-                <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="增加显示器亮度" />
-                <Grid Margin="0,8,0,0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
+                <Grid MinHeight="34">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="120" />
+                        <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock VerticalAlignment="Center"
-                               Style="{StaticResource SettingsCardDescriptionStyle}"
-                               Text="{x:Static resx:Resources.DefaultHotkeyDescriptionText}" />
-                    <TextBlock Grid.Column="1"
-                               VerticalAlignment="Center"
                                Style="{StaticResource SettingsCardTitleStyle}"
-                               Text="{Binding DefaultBrightnessUpHotkey}" />
-                    <TextBlock Grid.Row="1"
-                               Margin="0,8,0,0"
-                               VerticalAlignment="Center"
-                               Style="{StaticResource SettingsCardDescriptionStyle}"
-                               Text="{x:Static resx:Resources.HotkeyDescriptionText}" />
-                    <ContentControl Grid.Row="1"
-                                    Grid.Column="1"
-                                    Margin="0,8,0,0"
+                               Text="增加显示器亮度" />
+                    <ContentControl Grid.Column="1"
+                                    VerticalAlignment="Center"
                                     Content="{Binding BrightnessUpHotkey}"
                                     IsTabStop="False" />
                 </Grid>
 
                 <Border Style="{StaticResource SettingsCardDividerStyle}" />
 
-                <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="降低显示器亮度" />
-                <Grid Margin="0,8,0,0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
+                <Grid MinHeight="34">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="120" />
+                        <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock VerticalAlignment="Center"
-                               Style="{StaticResource SettingsCardDescriptionStyle}"
-                               Text="{x:Static resx:Resources.DefaultHotkeyDescriptionText}" />
-                    <TextBlock Grid.Column="1"
-                               VerticalAlignment="Center"
                                Style="{StaticResource SettingsCardTitleStyle}"
-                               Text="{Binding DefaultBrightnessDownHotkey}" />
-                    <TextBlock Grid.Row="1"
-                               Margin="0,8,0,0"
-                               VerticalAlignment="Center"
-                               Style="{StaticResource SettingsCardDescriptionStyle}"
-                               Text="{x:Static resx:Resources.HotkeyDescriptionText}" />
-                    <ContentControl Grid.Row="1"
-                                    Grid.Column="1"
-                                    Margin="0,8,0,0"
+                               Text="降低显示器亮度" />
+                    <ContentControl Grid.Column="1"
+                                    VerticalAlignment="Center"
                                     Content="{Binding BrightnessDownHotkey}"
+                                    IsTabStop="False" />
+                </Grid>
+
+                <Border Style="{StaticResource SettingsCardDividerStyle}" />
+
+                <Grid MinHeight="34">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center"
+                               Style="{StaticResource SettingsCardTitleStyle}"
+                               Text="立即清理内存" />
+                    <ContentControl Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Content="{Binding MemoryCleanHotkey}"
+                                    IsTabStop="False" />
+                </Grid>
+
+                <Border Style="{StaticResource SettingsCardDividerStyle}" />
+
+                <Grid MinHeight="34">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center"
+                               Style="{StaticResource SettingsCardTitleStyle}"
+                               Text="显示 / 隐藏内存悬浮框" />
+                    <ContentControl Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Content="{Binding MemoryWidgetHotkey}"
                                     IsTabStop="False" />
                 </Grid>
             </StackPanel>

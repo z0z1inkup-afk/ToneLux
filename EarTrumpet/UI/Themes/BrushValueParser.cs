@@ -1,6 +1,7 @@
 ﻿using EarTrumpet.DataModel;
 using EarTrumpet.Interop.Helpers;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -12,12 +13,102 @@ namespace EarTrumpet.UI.Themes
 {
     class BrushValueParser
     {
+        private struct BrushCacheKey : IEquatable<BrushCacheKey>
+        {
+            public readonly string Value;
+            public readonly string Scope;
+            public readonly bool IsAppSource;
+            public readonly bool IsLight;
+            public readonly bool IsHighContrast;
+            public readonly bool IsTransparencyEnabled;
+
+            public BrushCacheKey(
+                string value,
+                string scope,
+                bool isAppSource,
+                bool isLight,
+                bool isHighContrast,
+                bool isTransparencyEnabled)
+            {
+                Value = value ?? string.Empty;
+                Scope = scope ?? string.Empty;
+                IsAppSource = isAppSource;
+                IsLight = isLight;
+                IsHighContrast = isHighContrast;
+                IsTransparencyEnabled = isTransparencyEnabled;
+            }
+
+            public bool Equals(BrushCacheKey other)
+            {
+                return IsAppSource == other.IsAppSource &&
+                       IsLight == other.IsLight &&
+                       IsHighContrast == other.IsHighContrast &&
+                       IsTransparencyEnabled == other.IsTransparencyEnabled &&
+                       string.Equals(Value, other.Value, StringComparison.Ordinal) &&
+                       string.Equals(Scope, other.Scope, StringComparison.Ordinal);
+            }
+
+            public override bool Equals(object obj)
+            {
+                return obj is BrushCacheKey && Equals((BrushCacheKey)obj);
+            }
+
+            public override int GetHashCode()
+            {
+                unchecked
+                {
+                    int hash = 17;
+                    hash = hash * 31 + StringComparer.Ordinal.GetHashCode(Value);
+                    hash = hash * 31 + StringComparer.Ordinal.GetHashCode(Scope);
+                    hash = hash * 31 + (IsAppSource ? 1 : 0);
+                    hash = hash * 31 + (IsLight ? 2 : 0);
+                    hash = hash * 31 + (IsHighContrast ? 4 : 0);
+                    hash = hash * 31 + (IsTransparencyEnabled ? 8 : 0);
+                    return hash;
+                }
+            }
+        }
+
+        private static readonly ConcurrentDictionary<BrushCacheKey, SolidColorBrush> s_cache =
+            new ConcurrentDictionary<BrushCacheKey, SolidColorBrush>();
+
+        public static void ClearCache()
+        {
+            s_cache.Clear();
+        }
+
         public static SolidColorBrush Parse(DependencyObject element, string value)
+        {
+            bool isAppSource = Options.GetSource(element) == Options.SourceKind.App;
+            bool isLight = isAppSource ? SystemSettings.IsLightTheme : SystemSettings.IsSystemLightTheme;
+            var cacheKey = new BrushCacheKey(
+                value,
+                Options.GetScope(element),
+                isAppSource,
+                isLight,
+                SystemParameters.HighContrast,
+                SystemSettings.IsTransparencyEnabled);
+
+            SolidColorBrush cached;
+            if (s_cache.TryGetValue(cacheKey, out cached))
+            {
+                return cached;
+            }
+
+            SolidColorBrush brush = ParseCore(element, value, isLight);
+            if (brush != null && brush.CanFreeze)
+            {
+                brush.Freeze();
+            }
+
+            s_cache[cacheKey] = brush;
+            return brush;
+        }
+
+        private static SolidColorBrush ParseCore(DependencyObject element, string value, bool isLight)
         {
             try
             {
-                bool isLight = Options.GetSource(element) == Options.SourceKind.App ? SystemSettings.IsLightTheme : SystemSettings.IsSystemLightTheme;
-                string lightOrDarkText = isLight ? "Light" : "Dark";
                 Dictionary<string, Dictionary<string, string>> fullMap = new Dictionary<string, Dictionary<string, string>>();
                 // Transparent
                 // Theme=Transparent
@@ -68,7 +159,8 @@ namespace EarTrumpet.UI.Themes
 
                 if (searchKey != "")
                 {
-                    if (FindReference(element, searchKey, out var outRef))
+                    SolidColorBrush outRef;
+                    if (FindReference(element, searchKey, out outRef))
                     {
                         return outRef;
                     }
@@ -124,41 +216,47 @@ namespace EarTrumpet.UI.Themes
                     }
                 }
 
-                if (FindReference(element, colorName, out var reference))
+                SolidColorBrush reference;
+                if (FindReference(element, colorName, out reference))
                 {
                     return reference;
                 }
 
                 // Lookup the color
                 Color ret;
-                colorName = ParseOpacityFromColor(colorName, out var opacity);
+                double opacity;
+                colorName = ParseOpacityFromColor(colorName, out opacity);
                 if (colorName[0] == '#')
                 {
                     ret = (Color)ColorConverter.ConvertFromString(colorName);
                 }
-                else if (!ImmersiveSystemColors.TryLookup($"Immersive{colorName}", out var color))
+                else
                 {
-                    var info = typeof(Colors).GetProperty(colorName, System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public);
-                    if (info == null)
+                    Color color;
+                    if (!ImmersiveSystemColors.TryLookup($"Immersive{colorName}", out color))
                     {
-                        info = typeof(SystemColors).GetProperty(colorName + "Color", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public);
-                    }
+                        var info = typeof(Colors).GetProperty(colorName, System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public);
+                        if (info == null)
+                        {
+                            info = typeof(SystemColors).GetProperty(colorName + "Color", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public);
+                        }
 
-                    if (info != null)
-                    {
-                        ret = (Color)info.GetValue(null, null);
+                        if (info != null)
+                        {
+                            ret = (Color)info.GetValue(null, null);
+                        }
+                        else
+                        {
+                            // We don't expect to be here but are seeing on some machines that the template loading fails here.
+                            // But it will succeed when the element Loaded is called.
+                            ret = Colors.HotPink;
+                            Trace.WriteLine($"## BrushValueParser Parse FAILED ## '{value}' {element}");
+                        }
                     }
                     else
                     {
-                        // We don't expect to be here but are seeing on some machines that the template loading fails here.
-                        // But it will succeed when the element Loaded is called.
-                        ret = Colors.HotPink;
-                        Trace.WriteLine($"## BrushValueParser Parse FAILED ## '{value}' {element}");
+                        ret = color;
                     }
-                }
-                else
-                {
-                    ret = color;
                 }
 
                 if (opacity > 0)
@@ -181,7 +279,7 @@ namespace EarTrumpet.UI.Themes
             {
                 if (reference.Value != null)
                 {
-                    outRef = Parse(element, reference.Value);
+                    outRef = ParseCore(element, reference.Value, isLight);
                     return true;
                 }
                 else
@@ -218,7 +316,7 @@ namespace EarTrumpet.UI.Themes
                     {
                         opacities = $"/{oItems[0]}/{oItems[1]}";
                     }
-                    outRef = Parse(element, ParseRule(reference.Rules) + opacities);
+                    outRef = ParseCore(element, ParseRule(reference.Rules) + opacities, isLight);
                     return true;
                 }
             }

@@ -19,6 +19,40 @@
         Theme:Options.Scope="Flyout"
         Theme:Options.Source="System">
     <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="OsdBoolToVis" />
+
+        <!-- 内存清理专属无圆点状态进度条 -->
+        <Style x:Key="OsdMemoryProgressStyle" TargetType="ProgressBar">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Height" Value="6" />
+            <Setter Property="Minimum" Value="0" />
+            <Setter Property="Maximum" Value="100" />
+            <Setter Property="Foreground" Value="#FF2FB86E" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ProgressBar">
+                        <Grid SnapsToDevicePixels="True">
+                            <Border x:Name="PART_Track"
+                                    CornerRadius="3"
+                                    Theme:Brush.Background="Light=#1E000000, Dark=#22FFFFFF, HighContrast=Window" />
+                            <Border x:Name="PART_Indicator"
+                                    HorizontalAlignment="Left"
+                                    CornerRadius="3"
+                                    Background="{TemplateBinding Foreground}" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="Tag" Value="Warning">
+                    <Setter Property="Foreground" Value="#FFF0A020" />
+                </Trigger>
+                <Trigger Property="Tag" Value="Danger">
+                    <Setter Property="Foreground" Value="#FFFF5F56" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
         <!-- 左侧圆形静音图标按钮 -->
         <Style x:Key="OsdIconButtonStyle" TargetType="Button">
             <Setter Property="Width" Value="38" />
@@ -133,10 +167,12 @@
             MouseRightButtonUp="Window_MouseRightButtonUp"
             Theme:Brush.Background="FlyoutBackground">
         <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
+            <!-- 视图 A：音量 / 亮度 OSD（保持原有样式与交互不变） -->
+            <Grid Visibility="{Binding IsStandardSliderMode, Converter={StaticResource OsdBoolToVis}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
 
             <!-- 左侧矢量设备图标按钮 -->
             <Button Grid.Column="0"
@@ -174,6 +210,10 @@
                                     <DataTrigger Binding="{Binding IconType}" Value="Brightness">
                                         <Setter Property="Data" Value="M12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9M12,2L14.39,5.42C13.65,5.15 12.84,5 12,5C11.16,5 10.35,5.15 9.61,5.42L12,2M3.34,7L7.5,6.65C6.9,7.16 6.36,7.78 5.94,8.5C5.5,9.24 5.25,10 5.11,10.79L3.34,7M3.36,17L5.12,13.23C5.26,14 5.53,14.78 5.95,15.5C6.37,16.24 6.91,16.86 7.5,17.37L3.36,17M20.65,7L18.88,10.79C18.74,10 18.47,9.23 18.05,8.5C17.63,7.78 17.1,7.15 16.5,6.64L20.65,7M20.64,17L16.5,17.36C17.09,16.85 17.62,16.22 18.04,15.5C18.46,14.77 18.73,14 18.87,13.21L20.64,17M12,22L9.59,18.56C10.33,18.83 11.14,19 12,19C12.82,19 13.63,18.83 14.37,18.56L12,22Z" />
                                     </DataTrigger>
+                                    <!-- 内存清理 -->
+                                    <DataTrigger Binding="{Binding IconType}" Value="Memory">
+                                        <Setter Property="Data" Value="M2,7H22V15H20V17H18V15H14V17H12V15H8V17H6V15H4V17H2V7M4,9V13H6V9H4M8,9V13H10V9H8M12,9V13H14V9H12M16,9V13H18V9H16M20,9V13H20.01V9H20Z" />
+                                    </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Path.Style>
@@ -206,6 +246,7 @@
 
                     <Slider Grid.Column="0"
                             VerticalAlignment="Center"
+                            IsHitTestVisible="{Binding IsSliderInteractive}"
                             LostMouseCapture="Slider_LostMouseCapture"
                             PreviewMouseDown="Slider_PreviewMouseDown"
                             PreviewMouseUp="Slider_PreviewMouseUp"
@@ -221,6 +262,144 @@
                                Opacity="0.9"
                                Text="{Binding ValueText}"
                                Theme:Brush.Foreground="Text" />
+                </Grid>
+            </Grid>
+            </Grid>
+
+            <!-- 视图 B：内存清理专属无滑块 OSD（翠绿/琥珀/红色状态卡片） -->
+            <Grid Visibility="{Binding IsMemoryCleanMode, Converter={StaticResource OsdBoolToVis}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- 左侧圆角方形光晕内存图标徽章 -->
+                <Border Grid.Column="0"
+                        Width="40"
+                        Height="40"
+                        Margin="0,0,12,0"
+                        VerticalAlignment="Center"
+                        CornerRadius="10"
+                        BorderThickness="1"
+                        SnapsToDevicePixels="True">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="#242FB86E" />
+                            <Setter Property="BorderBrush" Value="#552FB86E" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding MemorySeverity}" Value="Warning">
+                                    <Setter Property="Background" Value="#24F0A020" />
+                                    <Setter Property="BorderBrush" Value="#55F0A020" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding MemorySeverity}" Value="Danger">
+                                    <Setter Property="Background" Value="#24FF5F56" />
+                                    <Setter Property="BorderBrush" Value="#55FF5F56" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <Viewbox Width="18" Height="18">
+                        <Path Data="M2,7H22V15H20V17H18V15H14V17H12V15H8V17H6V15H4V17H2V7M4,9V13H6V9H4M8,9V13H10V9H8M12,9V13H14V9H12M16,9V13H18V9H16M20,9V13H20.01V9H20Z"
+                              Stretch="Uniform">
+                            <Path.Style>
+                                <Style TargetType="Path">
+                                    <Setter Property="Fill" Value="#FF4CD98B" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding MemorySeverity}" Value="Warning">
+                                            <Setter Property="Fill" Value="#FFFFB84D" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding MemorySeverity}" Value="Danger">
+                                            <Setter Property="Fill" Value="#FFFF7875" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Path.Style>
+                        </Path>
+                    </Viewbox>
+                </Border>
+
+                <!-- 右侧：标题 + 释放量胶囊 / 无圆点进度条 / 精确占用与前后对比 -->
+                <Grid Grid.Column="1" VerticalAlignment="Center">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0"
+                                   VerticalAlignment="Center"
+                                   FontFamily="Segoe UI Variable Text, Microsoft YaHei UI, Segoe UI"
+                                   FontSize="12.5"
+                                   FontWeight="SemiBold"
+                                   Text="{Binding DisplayName}"
+                                   TextTrimming="CharacterEllipsis"
+                                   Theme:Brush.Foreground="Text" />
+                        <Border Grid.Column="1"
+                                Margin="8,0,0,0"
+                                Padding="8,2"
+                                CornerRadius="10"
+                                BorderThickness="1"
+                                SnapsToDevicePixels="True">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="#18FFFFFF" />
+                                    <Setter Property="BorderBrush" Value="#28FFFFFF" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasMemoryFreed}" Value="True">
+                                            <Setter Property="Background" Value="#262FB86E" />
+                                            <Setter Property="BorderBrush" Value="#552FB86E" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock FontFamily="Segoe UI Variable Text, Microsoft YaHei UI, Segoe UI"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       Text="{Binding MemoryFreedBadgeText}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Theme:Brush.Foreground" Value="Light=#FF5F5F5F, Dark=#FFB5B5B5, HighContrast=WindowText" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasMemoryFreed}" Value="True">
+                                                <Setter Property="Foreground" Value="#FF4CD98B" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Border>
+                    </Grid>
+
+                    <ProgressBar Grid.Row="1"
+                                 Margin="0,6,0,5"
+                                 Style="{StaticResource OsdMemoryProgressStyle}"
+                                 Tag="{Binding MemorySeverity}"
+                                 Value="{Binding Volume, Mode=OneWay}" />
+
+                    <Grid Grid.Row="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0"
+                                   FontFamily="Segoe UI Variable Text, Microsoft YaHei UI, Segoe UI"
+                                   FontSize="11.5"
+                                   Text="{Binding MemoryUsageDetailText}"
+                                   TextTrimming="CharacterEllipsis"
+                                   Theme:Brush.Foreground="Light=#FF5F5F5F, Dark=#FFB0B0B0, HighContrast=WindowText" />
+                        <TextBlock Grid.Column="1"
+                                   Margin="8,0,0,0"
+                                   FontFamily="Segoe UI Variable Text, Segoe UI"
+                                   FontSize="11.5"
+                                   FontWeight="SemiBold"
+                                   Text="{Binding MemoryPercentSummaryText}"
+                                   Theme:Brush.Foreground="Text" />
+                    </Grid>
                 </Grid>
             </Grid>
         </Grid>

@@ -79,16 +79,28 @@ namespace EarTrumpet.DataModel.ContextMenu
             var hklmBlocked = ContextMenuRegistryHelper.ReadBlockedClsids(ContextMenuHive.LocalMachine);
 
             var fileTypeBuckets = new Dictionary<string, AggregatedEntryBucket>(StringComparer.OrdinalIgnoreCase);
-            ScanWin11PackagedCom(results, seenIds, hkcuBlocked, hklmBlocked, ct);
-            ScanClassicScenes(results, seenIds, hkcuBlocked, hklmBlocked, ct);
-            ScanSystemFileAssociations(results, seenIds, hkcuBlocked, hklmBlocked, fileTypeBuckets, ct);
-            ScanProgIdCustomMenus(results, seenIds, hkcuBlocked, hklmBlocked, fileTypeBuckets, ct);
-            FlushAggregatedBuckets(fileTypeBuckets, results, seenIds);
-            ScanShellNew(results, seenIds, ct);
-            ScanSendTo(results, seenIds, ct);
-            ScanOpenWith(results, seenIds, ct);
+            var shellNewCandidatesByHive = new Dictionary<ContextMenuHive, List<string>>();
 
-            ContextMenuSoftwareAnalyzer.AssignSoftwareGroups(results);
+            ContextMenuNative.BeginScanCache();
+            ContextMenuRegistryHelper.BeginScanCache();
+            try
+            {
+                ScanWin11PackagedCom(results, seenIds, hkcuBlocked, hklmBlocked, ct);
+                ScanClassicScenes(results, seenIds, hkcuBlocked, hklmBlocked, ct);
+                ScanSystemFileAssociations(results, seenIds, hkcuBlocked, hklmBlocked, fileTypeBuckets, ct);
+                ScanProgIdCustomMenus(results, seenIds, hkcuBlocked, hklmBlocked, fileTypeBuckets, shellNewCandidatesByHive, ct);
+                FlushAggregatedBuckets(fileTypeBuckets, results, seenIds);
+                ScanShellNew(results, seenIds, shellNewCandidatesByHive, ct);
+                ScanSendTo(results, seenIds, ct);
+                ScanOpenWith(results, seenIds, ct);
+
+                ContextMenuSoftwareAnalyzer.AssignSoftwareGroups(results);
+            }
+            finally
+            {
+                ContextMenuRegistryHelper.EndScanCache();
+                ContextMenuNative.EndScanCache();
+            }
 
             return results
                 .OrderBy(e => e.Category)
@@ -840,11 +852,13 @@ namespace EarTrumpet.DataModel.ContextMenu
             HashSet<string> hkcuBlocked,
             HashSet<string> hklmBlocked,
             Dictionary<string, AggregatedEntryBucket> buckets,
+            Dictionary<ContextMenuHive, List<string>> shellNewCandidatesByHive,
             CancellationToken ct)
         {
             foreach (ContextMenuHive hive in new[] { ContextMenuHive.CurrentUser, ContextMenuHive.LocalMachine })
             {
                 string classesPrefix = ContextMenuRegistryHelper.GetClassesPrefix(hive);
+                var shellNewCandidates = new List<string>();
                 try
                 {
                     using (var baseKey = ContextMenuRegistryHelper.OpenBaseKey(hive))
@@ -858,7 +872,18 @@ namespace EarTrumpet.DataModel.ContextMenu
                         foreach (string keyName in classesKey.GetSubKeyNames())
                         {
                             ct.ThrowIfCancellationRequested();
-                            if (string.IsNullOrEmpty(keyName) || ReservedClassKeys.Contains(keyName))
+                            if (string.IsNullOrEmpty(keyName))
+                            {
+                                continue;
+                            }
+
+                            if (keyName.StartsWith(".", StringComparison.Ordinal) ||
+                                keyName.Equals("Folder", StringComparison.OrdinalIgnoreCase))
+                            {
+                                shellNewCandidates.Add(keyName);
+                            }
+
+                            if (ReservedClassKeys.Contains(keyName))
                             {
                                 continue;
                             }
@@ -887,6 +912,7 @@ namespace EarTrumpet.DataModel.ContextMenu
                 catch
                 {
                 }
+                shellNewCandidatesByHive[hive] = shellNewCandidates;
             }
         }
 
@@ -907,19 +933,12 @@ namespace EarTrumpet.DataModel.ContextMenu
         {
             try
             {
-                using (var container = parentKey.OpenSubKey(subKeyToOpen, false))
+                if (scanShell)
                 {
-                    if (container == null || container.SubKeyCount == 0)
+                    using (var shellKey = parentKey.OpenSubKey(subKeyToOpen + @"\shell", false))
                     {
-                        return;
-                    }
-
-                    if (scanShell)
-                    {
-                        using (var shellKey = container.OpenSubKey("shell", false))
+                        if (shellKey != null)
                         {
-                            if (shellKey != null)
-                            {
                                 foreach (string verbName in shellKey.GetSubKeyNames())
                                 {
                                     ct.ThrowIfCancellationRequested();
@@ -1101,107 +1120,106 @@ namespace EarTrumpet.DataModel.ContextMenu
                         }
                     }
 
-                    using (var shellExKey = container.OpenSubKey("shellex", false))
+                using (var shellExKey = parentKey.OpenSubKey(subKeyToOpen + @"\shellex", false))
+                {
+                    if (shellExKey != null)
                     {
-                        if (shellExKey != null)
+                        foreach (var folder in new[] { Tuple.Create("ContextMenuHandlers", true), Tuple.Create("-ContextMenuHandlers", false) })
                         {
-                            foreach (var folder in new[] { Tuple.Create("ContextMenuHandlers", true), Tuple.Create("-ContextMenuHandlers", false) })
+                            using (var cmhKey = shellExKey.OpenSubKey(folder.Item1, false))
                             {
-                                using (var cmhKey = shellExKey.OpenSubKey(folder.Item1, false))
+                                if (cmhKey == null)
                                 {
-                                    if (cmhKey == null)
-                                    {
-                                        continue;
-                                    }
+                                    continue;
+                                }
 
-                                    foreach (string hName in cmhKey.GetSubKeyNames())
+                                foreach (string hName in cmhKey.GetSubKeyNames())
+                                {
+                                    ct.ThrowIfCancellationRequested();
+                                    try
                                     {
-                                        ct.ThrowIfCancellationRequested();
-                                        try
+                                        using (var hKey = cmhKey.OpenSubKey(hName, false))
                                         {
-                                            using (var hKey = cmhKey.OpenSubKey(hName, false))
+                                            if (hKey == null)
                                             {
-                                                if (hKey == null)
-                                                {
-                                                    continue;
-                                                }
-
-                                                string rawDefault = hKey.GetValue(string.Empty) as string;
-                                                string clsid = null;
-                                                if (Guid.TryParse(rawDefault, out Guid g1))
-                                                {
-                                                    clsid = g1.ToString("B").ToUpperInvariant();
-                                                }
-                                                else if (Guid.TryParse(hName, out Guid g2))
-                                                {
-                                                    clsid = g2.ToString("B").ToUpperInvariant();
-                                                }
-
-                                                if (string.IsNullOrEmpty(clsid))
-                                                {
-                                                    continue;
-                                                }
-
-                                                string itemRelPath = classesPrefix + "\\" + containerRel + @"\shellex\" + folder.Item1 + "\\" + hName;
-                                                bool blocked = hkcuBlocked.Contains(clsid) || hklmBlocked.Contains(clsid);
-                                                bool isEnabled = folder.Item2 && !blocked;
-                                                string bucketKey = "FileType|ShellEx|" + hive + "|" + clsid;
-
-                                                if (!buckets.TryGetValue(bucketKey, out AggregatedEntryBucket bucket))
-                                                {
-                                                    ContextMenuRegistryHelper.ResolveClsidInfo(clsid, out string clsidName, out string dllPath, out string iconLoc, out string searchAliases);
-                                                    string displayName = !string.IsNullOrWhiteSpace(clsidName)
-                                                        ? clsidName
-                                                        : (hName.Equals(clsid, StringComparison.OrdinalIgnoreCase) ? clsid : hName);
-                                                    bool isHealthy = ContextMenuRegistryHelper.EvaluateClsidHealth(clsid, out string healthReason);
-
-                                                    bucket = new AggregatedEntryBucket
-                                                    {
-                                                        RawKeyName = hName,
-                                                        KindLabel = "COM 扩展",
-                                                        AnyEnabled = isEnabled,
-                                                        Primary = new ContextMenuEntry
-                                                        {
-                                                            Id = bucketKey,
-                                                            DisplayName = displayName,
-                                                            Category = ContextMenuCategory.FileTypeSpecific,
-                                                            Kind = ContextMenuEntryKind.ClassicShellEx,
-                                                            Hive = hive,
-                                                            RegistrySubKeyPath = itemRelPath,
-                                                            FullRegistryPath = ContextMenuRegistryHelper.BuildFullRegistryPath(hive, itemRelPath),
-                                                            Clsid = clsid,
-                                                            FilePath = dllPath,
-                                                            IconLocation = !string.IsNullOrWhiteSpace(iconLoc) ? iconLoc : dllPath,
-                                                            IsEnabled = isEnabled,
-                                                            IsProtected = false,
-                                                            RequiresAdmin = hive == ContextMenuHive.LocalMachine,
-                                                            RequiresExplorerRestart = true,
-                                                            IsOrphaned = !isHealthy,
-                                                            OrphanReason = healthReason,
-                                                            SearchKeywords = CombineKeywords(searchAliases, hName, clsidName)
-                                                        }
-                                                    };
-                                                    buckets[bucketKey] = bucket;
-                                                }
-                                                else
-                                                {
-                                                    if (isEnabled)
-                                                    {
-                                                        bucket.AnyEnabled = true;
-                                                    }
-                                                    bucket.Primary.SearchKeywords = CombineKeywords(bucket.Primary.SearchKeywords, hName);
-                                                }
-
-                                                if (bucket.PathSet.Add(itemRelPath))
-                                                {
-                                                    bucket.AllPaths.Add(itemRelPath);
-                                                }
-                                                bucket.TargetSet.Add(targetLabel);
+                                                continue;
                                             }
+
+                                            string rawDefault = hKey.GetValue(string.Empty) as string;
+                                            string clsid = null;
+                                            if (Guid.TryParse(rawDefault, out Guid g1))
+                                            {
+                                                clsid = g1.ToString("B").ToUpperInvariant();
+                                            }
+                                            else if (Guid.TryParse(hName, out Guid g2))
+                                            {
+                                                clsid = g2.ToString("B").ToUpperInvariant();
+                                            }
+
+                                            if (string.IsNullOrEmpty(clsid))
+                                            {
+                                                continue;
+                                            }
+
+                                            string itemRelPath = classesPrefix + "\\" + containerRel + @"\shellex\" + folder.Item1 + "\\" + hName;
+                                            bool blocked = hkcuBlocked.Contains(clsid) || hklmBlocked.Contains(clsid);
+                                            bool isEnabled = folder.Item2 && !blocked;
+                                            string bucketKey = "FileType|ShellEx|" + hive + "|" + clsid;
+
+                                            if (!buckets.TryGetValue(bucketKey, out AggregatedEntryBucket bucket))
+                                            {
+                                                ContextMenuRegistryHelper.ResolveClsidInfo(clsid, out string clsidName, out string dllPath, out string iconLoc, out string searchAliases);
+                                                string displayName = !string.IsNullOrWhiteSpace(clsidName)
+                                                    ? clsidName
+                                                    : (hName.Equals(clsid, StringComparison.OrdinalIgnoreCase) ? clsid : hName);
+                                                bool isHealthy = ContextMenuRegistryHelper.EvaluateClsidHealth(clsid, out string healthReason);
+
+                                                bucket = new AggregatedEntryBucket
+                                                {
+                                                    RawKeyName = hName,
+                                                    KindLabel = "COM 扩展",
+                                                    AnyEnabled = isEnabled,
+                                                    Primary = new ContextMenuEntry
+                                                    {
+                                                        Id = bucketKey,
+                                                        DisplayName = displayName,
+                                                        Category = ContextMenuCategory.FileTypeSpecific,
+                                                        Kind = ContextMenuEntryKind.ClassicShellEx,
+                                                        Hive = hive,
+                                                        RegistrySubKeyPath = itemRelPath,
+                                                        FullRegistryPath = ContextMenuRegistryHelper.BuildFullRegistryPath(hive, itemRelPath),
+                                                        Clsid = clsid,
+                                                        FilePath = dllPath,
+                                                        IconLocation = !string.IsNullOrWhiteSpace(iconLoc) ? iconLoc : dllPath,
+                                                        IsEnabled = isEnabled,
+                                                        IsProtected = false,
+                                                        RequiresAdmin = hive == ContextMenuHive.LocalMachine,
+                                                        RequiresExplorerRestart = true,
+                                                        IsOrphaned = !isHealthy,
+                                                        OrphanReason = healthReason,
+                                                        SearchKeywords = CombineKeywords(searchAliases, hName, clsidName)
+                                                    }
+                                                };
+                                                buckets[bucketKey] = bucket;
+                                            }
+                                            else
+                                            {
+                                                if (isEnabled)
+                                                {
+                                                    bucket.AnyEnabled = true;
+                                                }
+                                                bucket.Primary.SearchKeywords = CombineKeywords(bucket.Primary.SearchKeywords, hName);
+                                            }
+
+                                            if (bucket.PathSet.Add(itemRelPath))
+                                            {
+                                                bucket.AllPaths.Add(itemRelPath);
+                                            }
+                                            bucket.TargetSet.Add(targetLabel);
                                         }
-                                        catch
-                                        {
-                                        }
+                                    }
+                                    catch
+                                    {
                                     }
                                 }
                             }
@@ -1285,7 +1303,11 @@ namespace EarTrumpet.DataModel.ContextMenu
             }
         }
 
-        private static void ScanShellNew(List<ContextMenuEntry> results, HashSet<string> seenIds, CancellationToken ct)
+        private static void ScanShellNew(
+            List<ContextMenuEntry> results,
+            HashSet<string> seenIds,
+            Dictionary<ContextMenuHive, List<string>> shellNewCandidatesByHive,
+            CancellationToken ct)
         {
             foreach (ContextMenuHive hive in new[] { ContextMenuHive.CurrentUser, ContextMenuHive.LocalMachine })
             {
@@ -1298,15 +1320,22 @@ namespace EarTrumpet.DataModel.ContextMenu
                         continue;
                     }
 
-                    foreach (string extName in classesKey.GetSubKeyNames())
+                    List<string> candidates;
+                    IEnumerable<string> extNames;
+                    if (shellNewCandidatesByHive != null && shellNewCandidatesByHive.TryGetValue(hive, out candidates))
+                    {
+                        extNames = candidates;
+                    }
+                    else
+                    {
+                        extNames = classesKey.GetSubKeyNames()
+                            .Where(extName => extName.StartsWith(".", StringComparison.Ordinal) ||
+                                              extName.Equals("Folder", StringComparison.OrdinalIgnoreCase));
+                    }
+
+                    foreach (string extName in extNames)
                     {
                         ct.ThrowIfCancellationRequested();
-                        if (!extName.StartsWith(".", StringComparison.Ordinal) &&
-                            !extName.Equals("Folder", StringComparison.OrdinalIgnoreCase))
-                        {
-                            continue;
-                        }
-
                         TryScanSingleShellNew(baseKey, classesKey, hive, classesPrefix, extName, extName, results, seenIds);
                     }
                 }

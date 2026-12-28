@@ -15,54 +15,56 @@
                    Text="显示与联动" />
 
         <Border Style="{StaticResource SettingsCardBorderStyle}">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
-                    <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="在音量弹窗底部显示显示器亮度调节" />
-                    <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="单块显示器自动进入极简滑块模式，多块显示器支持折叠总控与展开独立调节" />
-                </StackPanel>
-                <CheckBox Grid.Column="1"
-                          IsChecked="{Binding ShowBrightnessInFlyout, Mode=TwoWay}"
-                          Style="{StaticResource FluentToggleSwitchStyle}" />
-            </Grid>
-        </Border>
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="在音量弹窗底部显示亮度调节" />
+                        <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="单屏自动精简显示，多屏支持总控与展开独立调节" />
+                    </StackPanel>
+                    <CheckBox Grid.Column="1"
+                              IsChecked="{Binding ShowBrightnessInFlyout, Mode=TwoWay}"
+                              Style="{StaticResource FluentToggleSwitchStyle}" />
+                </Grid>
 
-        <Border Style="{StaticResource SettingsCardBorderStyle}">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
-                    <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="默认启用多屏亮度同步联动" />
-                    <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="开启后，使用总控滑块、任意分屏滑块或全局快捷键时将强制拉齐所有可调显示器亮度" />
-                </StackPanel>
-                <CheckBox Grid.Column="1"
-                          IsChecked="{Binding BrightnessSyncEnabled, Mode=TwoWay}"
-                          Style="{StaticResource FluentToggleSwitchStyle}" />
-            </Grid>
-        </Border>
+                <Border Style="{StaticResource SettingsCardDividerStyle}" />
 
-        <Border Style="{StaticResource SettingsCardBorderStyle}">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
-                    <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="快捷键与滚轮调节步长" />
-                    <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="每次触发亮度快捷键或在亮度条上滚动鼠标滚轮时的增减幅度" />
-                </StackPanel>
-                <ComboBox Grid.Column="1"
-                          Width="140"
-                          DisplayMemberPath="Label"
-                          ItemsSource="{Binding BrightnessStepOptions}"
-                          SelectedValue="{Binding SelectedBrightnessStep, Mode=TwoWay}"
-                          SelectedValuePath="Value" />
-            </Grid>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="默认启用多屏亮度同步" />
+                        <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="调整总控、分屏滑块或快捷键时同步拉齐所有显示器亮度" />
+                    </StackPanel>
+                    <CheckBox Grid.Column="1"
+                              IsChecked="{Binding BrightnessSyncEnabled, Mode=TwoWay}"
+                              Style="{StaticResource FluentToggleSwitchStyle}" />
+                </Grid>
+
+                <Border Style="{StaticResource SettingsCardDividerStyle}" />
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="快捷键与滚轮调节步长" />
+                        <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="每次触发快捷键或滚动滚轮时的增减幅度" />
+                    </StackPanel>
+                    <ComboBox Grid.Column="1"
+                              Width="140"
+                              DisplayMemberPath="Label"
+                              ItemsSource="{Binding BrightnessStepOptions}"
+                              SelectedValue="{Binding SelectedBrightnessStep, Mode=TwoWay}"
+                              SelectedValuePath="Value" />
+                </Grid>
+            </StackPanel>
         </Border>
 
         <Grid Margin="2,18,0,8">
@@ -79,7 +81,7 @@
                     Command="{Binding RefreshMonitorsCommand}"
                     Content="{Binding RefreshButtonText}"
                     IsEnabled="{Binding IsNotRefreshing}"
-                    Style="{StaticResource FluentSecondaryButtonStyle}" />
+                    Style="{StaticResource FluentCompactButtonStyle}" />
         </Grid>
 
         <ItemsControl ItemsSource="{Binding DetectedMonitors}"
@@ -141,7 +143,7 @@
                 Visibility="{Binding HasNoMonitors, Converter={StaticResource BoolToVis}}">
             <StackPanel>
                 <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="未检测到支持硬件亮度调节的显示器" />
-                <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="外接显示器请在显示器 OSD 菜单中开启 DDC/CI 功能，或点击右上角“重新检测显示器”重试。" />
+                <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="外接显示器请在显示器菜单中开启 DDC/CI 后点击「重新检测」重试。" />
             </StackPanel>
         </Border>
     </StackPanel>

@@ -43,39 +43,22 @@ namespace EarTrumpet.UI.ViewModels
 
     internal class EarTrumpetShortcutsPageViewModel : SettingsPageViewModel, IDisposable
     {
-        private static readonly string s_hotkeyNoneText = new HotkeyData().ToString();
-
         private readonly AppSettings _settings;
         private readonly IAudioDeviceManager _playbackManager;
         private readonly IAudioDeviceManager _recordingManager;
         private bool _disposed;
 
         public HotkeyViewModel OpenFlyoutHotkey { get; }
-        public string DefaultHotKey => s_hotkeyNoneText;
-
         public HotkeyViewModel OpenMixerHotkey { get; }
-        public string DefaultMixerHotKey => s_hotkeyNoneText;
-
         public HotkeyViewModel OpenSettingsHotkey { get; }
-        public string DefaultSettingsHotKey => s_hotkeyNoneText;
-
         public HotkeyViewModel AbsoluteVolumeUpHotkey { get; }
-        public string DefaultAbsoluteVolumeUpHotkey => s_hotkeyNoneText;
-
         public HotkeyViewModel AbsoluteVolumeDownHotkey { get; }
-        public string DefaultAbsoluteVolumeDownHotkey => s_hotkeyNoneText;
-
         public HotkeyViewModel SwitchPlaybackDeviceHotkey { get; }
-        public string DefaultSwitchPlaybackDeviceHotkey => s_hotkeyNoneText;
-
         public HotkeyViewModel SwitchRecordingDeviceHotkey { get; }
-        public string DefaultSwitchRecordingDeviceHotkey => s_hotkeyNoneText;
-
         public HotkeyViewModel BrightnessUpHotkey { get; }
-        public string DefaultBrightnessUpHotkey => s_hotkeyNoneText;
-
         public HotkeyViewModel BrightnessDownHotkey { get; }
-        public string DefaultBrightnessDownHotkey => s_hotkeyNoneText;
+        public HotkeyViewModel MemoryCleanHotkey { get; }
+        public HotkeyViewModel MemoryWidgetHotkey { get; }
 
         public ObservableCollection<SwitchableAudioDeviceItemViewModel> SwitchablePlaybackDevices { get; } = new ObservableCollection<SwitchableAudioDeviceItemViewModel>();
         public ObservableCollection<SwitchableAudioDeviceItemViewModel> SwitchableRecordingDevices { get; } = new ObservableCollection<SwitchableAudioDeviceItemViewModel>();
@@ -104,6 +87,8 @@ namespace EarTrumpet.UI.ViewModels
             SwitchRecordingDeviceHotkey = new HotkeyViewModel(settings.SwitchRecordingDeviceHotkey, (newHotkey) => settings.SwitchRecordingDeviceHotkey = newHotkey);
             BrightnessUpHotkey = new HotkeyViewModel(settings.BrightnessUpHotkey, (newHotkey) => settings.BrightnessUpHotkey = newHotkey);
             BrightnessDownHotkey = new HotkeyViewModel(settings.BrightnessDownHotkey, (newHotkey) => settings.BrightnessDownHotkey = newHotkey);
+            MemoryCleanHotkey = new HotkeyViewModel(settings.MemoryCleanHotkey, (newHotkey) => settings.MemoryCleanHotkey = newHotkey);
+            MemoryWidgetHotkey = new HotkeyViewModel(settings.MemoryWidgetHotkey, (newHotkey) => settings.MemoryWidgetHotkey = newHotkey);
 
             if (_playbackManager != null)
             {
@@ -134,6 +119,8 @@ namespace EarTrumpet.UI.ViewModels
             SwitchRecordingDeviceHotkey.CommitPendingChanges();
             BrightnessUpHotkey.CommitPendingChanges();
             BrightnessDownHotkey.CommitPendingChanges();
+            MemoryCleanHotkey.CommitPendingChanges();
+            MemoryWidgetHotkey.CommitPendingChanges();
         }
 
         private void OnPlaybackDevicesChanged(object sender, NotifyCollectionChangedEventArgs e)

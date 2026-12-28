@@ -22,8 +22,34 @@ namespace EarTrumpet.DataModel.ContextMenu
             public string SearchAliases { get; set; }
         }
 
+        private sealed class ClsidInfoCacheItem
+        {
+            public string DisplayName;
+            public string DllPath;
+            public string IconLocation;
+            public string SearchAliases;
+        }
+
         private static readonly ConcurrentDictionary<string, Tuple<string, string>> FileVersionInfoCache =
             new ConcurrentDictionary<string, Tuple<string, string>>(StringComparer.OrdinalIgnoreCase);
+
+        [ThreadStatic]
+        private static Dictionary<string, ClsidInfoCacheItem> t_scanClsidInfoCache;
+
+        [ThreadStatic]
+        private static Dictionary<string, Tuple<bool, string>> t_scanClsidHealthCache;
+
+        internal static void BeginScanCache()
+        {
+            t_scanClsidInfoCache = new Dictionary<string, ClsidInfoCacheItem>(StringComparer.OrdinalIgnoreCase);
+            t_scanClsidHealthCache = new Dictionary<string, Tuple<bool, string>>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        internal static void EndScanCache()
+        {
+            t_scanClsidInfoCache = null;
+            t_scanClsidHealthCache = null;
+        }
 
         private static readonly Regex MnemonicParenRegex = new Regex(@"\s*\(&[A-Za-z0-9]\)", RegexOptions.Compiled);
         private static readonly Regex PlainSingleLetterParenRegex = new Regex(@"\s*\([A-Za-z0-9]\)", RegexOptions.Compiled);
@@ -550,6 +576,27 @@ namespace EarTrumpet.DataModel.ContextMenu
                 return true;
             }
 
+            string cacheKey = clsid.Trim();
+            Dictionary<string, Tuple<bool, string>> scanCache = t_scanClsidHealthCache;
+            Tuple<bool, string> cached;
+            if (scanCache != null && scanCache.TryGetValue(cacheKey, out cached))
+            {
+                reason = cached.Item2;
+                return cached.Item1;
+            }
+
+            bool healthy = EvaluateClsidHealthCore(clsid, out reason);
+            if (scanCache != null)
+            {
+                scanCache[cacheKey] = Tuple.Create(healthy, reason);
+            }
+            return healthy;
+        }
+
+        private static bool EvaluateClsidHealthCore(string clsid, out string reason)
+        {
+            reason = null;
+
             bool foundAnyClsidKey = false;
             bool hasServerSpec = false;
             string firstMissingServer = null;
@@ -945,6 +992,38 @@ namespace EarTrumpet.DataModel.ContextMenu
             {
                 return;
             }
+
+            string cacheKey = clsid.Trim();
+            Dictionary<string, ClsidInfoCacheItem> scanCache = t_scanClsidInfoCache;
+            ClsidInfoCacheItem cached;
+            if (scanCache != null && scanCache.TryGetValue(cacheKey, out cached))
+            {
+                displayName = cached.DisplayName;
+                dllPath = cached.DllPath;
+                iconLocation = cached.IconLocation;
+                searchAliases = cached.SearchAliases;
+                return;
+            }
+
+            ResolveClsidInfoCore(clsid, out displayName, out dllPath, out iconLocation, out searchAliases);
+            if (scanCache != null)
+            {
+                scanCache[cacheKey] = new ClsidInfoCacheItem
+                {
+                    DisplayName = displayName,
+                    DllPath = dllPath,
+                    IconLocation = iconLocation,
+                    SearchAliases = searchAliases
+                };
+            }
+        }
+
+        private static void ResolveClsidInfoCore(string clsid, out string displayName, out string dllPath, out string iconLocation, out string searchAliases)
+        {
+            displayName = null;
+            dllPath = null;
+            iconLocation = null;
+            searchAliases = null;
 
             string rawClsidName = null;
             foreach (ContextMenuHive hive in new[] { ContextMenuHive.CurrentUser, ContextMenuHive.LocalMachine })

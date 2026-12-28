@@ -11,6 +11,23 @@ namespace EarTrumpet.UI.ViewModels
         private string _hotkeyText;
         private string _registrationError;
         private bool _isPaused;
+        private bool _isRecording;
+
+        public bool IsRecording
+        {
+            get => _isRecording;
+            private set
+            {
+                if (_isRecording != value)
+                {
+                    _isRecording = value;
+                    RaisePropertyChanged(nameof(IsRecording));
+                    RaisePropertyChanged(nameof(PlaceholderText));
+                }
+            }
+        }
+
+        public string PlaceholderText => _isRecording ? "请按下组合键..." : "点击设置";
 
         public string HotkeyText
         {
@@ -132,11 +149,13 @@ namespace EarTrumpet.UI.ViewModels
 
         public void OnLostFocus(object sender, RoutedEventArgs e)
         {
+            IsRecording = false;
             CommitPendingChanges();
         }
 
         public void OnGotFocus(object sender, RoutedEventArgs e)
         {
+            IsRecording = true;
             if (!_isPaused)
             {
                 _isPaused = true;
@@ -186,7 +205,15 @@ namespace EarTrumpet.UI.ViewModels
 
         private void SetHotkeyText()
         {
-            HotkeyText = _hotkey.ToString().Replace(System.Windows.Forms.Keys.None.ToString(), "");
+            if (_hotkey.IsEmpty)
+            {
+                HotkeyText = string.Empty;
+            }
+            else
+            {
+                string raw = _hotkey.ToString().Replace(System.Windows.Forms.Keys.None.ToString(), "");
+                HotkeyText = raw.Replace("+", " + ").Replace("  ", " ").Trim();
+            }
             RaisePropertyChanged(nameof(HasHotkey));
         }
     }

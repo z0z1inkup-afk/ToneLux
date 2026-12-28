@@ -2,6 +2,7 @@ using EarTrumpet.DataModel.Audio;
 using EarTrumpet.DataModel.Brightness;
 using EarTrumpet.DataModel.ContextMenu;
 using EarTrumpet.DataModel.Media;
+using EarTrumpet.DataModel.Memory;
 using EarTrumpet.DataModel.Taskbar;
 using EarTrumpet.DataModel.WindowsAudio;
 using EarTrumpet.Diagnosis;
@@ -51,6 +52,9 @@ namespace EarTrumpet
         private MediaFlyoutWindow _mediaFlyoutWindow;
         private BrightnessManager _brightnessManager;
         private TaskbarTransparencyManager _taskbarTransparencyManager;
+        private MemoryCleanerService _memoryCleanerService;
+        private MemoryWidgetViewModel _memoryWidgetViewModel;
+        private MemoryWidgetWindow _memoryWidgetWindow;
 
         public static AppSettings Settings { get; private set; }
 
@@ -59,6 +63,11 @@ namespace EarTrumpet
             if (ContextMenuService.TryHandleElevatedCli(e.Args, out int cliExitCode))
             {
                 Shutdown(cliExitCode);
+                return;
+            }
+            if (MemoryCleanerService.TryHandleElevatedCli(e.Args, out int memCliExitCode))
+            {
+                Shutdown(memCliExitCode);
                 return;
             }
 
@@ -179,6 +188,25 @@ namespace EarTrumpet
             Exit += (_, __) => _taskbarTransparencyManager?.Dispose();
             SessionEnding += (_, __) => _taskbarTransparencyManager?.Dispose();
             _taskbarTransparencyManager.Start();
+
+            _memoryCleanerService = new MemoryCleanerService(Settings);
+            _memoryCleanerService.CleanCompleted += OnMemoryCleanCompleted;
+            Settings.MemoryCleanHotkeyTyped += () => _ = _memoryCleanerService?.CleanAsync(MemoryCleanSource.Hotkey, allowUacPrompt: true);
+            Exit += (_, __) => _memoryCleanerService?.Dispose();
+            _memoryCleanerService.Start();
+
+            _memoryWidgetViewModel = new MemoryWidgetViewModel(
+                _memoryCleanerService,
+                Settings,
+                () => OpenSettingsPage<SettingsMemoryPageViewModel>());
+            _memoryWidgetWindow = new MemoryWidgetWindow(_memoryWidgetViewModel, Settings);
+            Settings.MemoryWidgetHotkeyTyped += () => _memoryWidgetWindow?.ToggleVisibility();
+            Exit += (_, __) =>
+            {
+                _memoryWidgetWindow?.ShutdownWidget();
+                _memoryWidgetViewModel?.Dispose();
+            };
+            _memoryWidgetWindow.ApplySettingsAndSyncVisibility();
 
             _trayIcon.PrimaryInvoke += (_, type) => _flyoutViewModel.OpenFlyout(type);
             _trayIcon.SecondaryInvoke += (_, args) => _trayIcon.ShowContextMenu(GetTrayContextMenuItems(), args.Point);
@@ -411,6 +439,34 @@ namespace EarTrumpet
                 Command = new RelayCommand(OpenSettingsPage<SettingsContextMenuPageViewModel>)
             });
 
+            var memSnapshot = MemoryNative.GetMemorySnapshot();
+            var memChildren = new List<ContextMenuItem>
+            {
+                new ContextMenuHeader
+                {
+                    DisplayName = $"物理内存 {memSnapshot.Physical.Percent}%（{MemoryFormatHelper.FormatBytes(memSnapshot.Physical.UsedBytes)} / {MemoryFormatHelper.FormatBytes(memSnapshot.Physical.TotalBytes)}）"
+                },
+                new ContextMenuItem
+                {
+                    DisplayName = "立即清理内存",
+                    IconGlyph = "\xE74D",
+                    Command = new RelayCommand(() => _ = _memoryCleanerService?.CleanAsync(MemoryCleanSource.TrayMenu, allowUacPrompt: true))
+                },
+                new ContextMenuItem
+                {
+                    DisplayName = Settings.MemoryWidget.IsEnabled ? "隐藏内存悬浮框" : "显示内存悬浮框",
+                    IconGlyph = "\xE7F4",
+                    Command = new RelayCommand(() => _memoryWidgetWindow?.ToggleVisibility())
+                },
+                new ContextMenuSeparator(),
+                new ContextMenuItem
+                {
+                    DisplayName = "内存清理设置",
+                    IconGlyph = "\xE713",
+                    Command = new RelayCommand(OpenSettingsPage<SettingsMemoryPageViewModel>)
+                }
+            };
+
             ret.Add(new ContextMenuSeparator());
             ret.Add(new ContextMenuHeader { DisplayName = "功能与快捷设置" });
             ret.Add(new ContextMenuItem
@@ -424,6 +480,12 @@ namespace EarTrumpet
                 DisplayName = "右键菜单",
                 IconGlyph = "\xE8FD",
                 Children = cmChildren
+            });
+            ret.Add(new ContextMenuItem
+            {
+                DisplayName = $"内存清理 ({memSnapshot.Physical.Percent}%)",
+                IconGlyph = "\xE950",
+                Children = memChildren
             });
             ret.Add(new ContextMenuItem
             {
@@ -487,7 +549,6 @@ namespace EarTrumpet
                             _deviceSwitchOsd?.ShowForBrightness("主显示器（预览）", 75, null);
                         }
                     }),
-                new EarTrumpetShortcutsPageViewModel(Settings, _playbackDeviceManager, _recordingDeviceManager),
                 new SettingsTaskbarPageViewModel(
                     _taskbarTransparencyManager,
                     Settings,
@@ -504,7 +565,13 @@ namespace EarTrumpet
                     {
                         viewModel?.ShowDialog(title, desc, btn1, btn2, btn3, onBtn1, null, onBtn3);
                     }),
-                new SettingsAboutSystemPageViewModel(() => _errorReporter.DisplayDiagnosticData(), Settings)
+                new SettingsMemoryPageViewModel(
+                    _memoryCleanerService,
+                    Settings,
+                    (title, desc, btn1, btn2, onConfirm) =>
+                    {
+                        viewModel?.ShowDialog(title, desc, btn1, btn2, onConfirm, null);
+                    })
             };
 
             if (AddonManager.Host.SettingsItems != null)
@@ -518,6 +585,10 @@ namespace EarTrumpet
                     }
                 }
             }
+
+            // 固定「快捷键」在倒数第二，「关于与系统」在末尾
+            pages.Add(new EarTrumpetShortcutsPageViewModel(Settings, _playbackDeviceManager, _recordingDeviceManager));
+            pages.Add(new SettingsAboutSystemPageViewModel(() => _errorReporter.DisplayDiagnosticData(), Settings));
 
             viewModel = new SettingsViewModel("ToneLux 设置", pages);
             return new SettingsWindow { DataContext = viewModel };
@@ -536,6 +607,19 @@ namespace EarTrumpet
         }
 
         private Window CreateMixerExperience() => new FullWindow { DataContext = new FullWindowViewModel(CollectionViewModel) };
+
+        private void OnMemoryCleanCompleted(MemoryCleanResult result, MemoryCleanSource source)
+        {
+            if (result == null || !result.Success || !Settings.MemoryCleaner.ShowOsdAfterClean)
+            {
+                return;
+            }
+
+            Dispatcher.BeginInvoke((Action)(() =>
+            {
+                _deviceSwitchOsd?.ShowForMemoryClean(result);
+            }));
+        }
 
         private void AbsoluteVolumeIncrement()
         {

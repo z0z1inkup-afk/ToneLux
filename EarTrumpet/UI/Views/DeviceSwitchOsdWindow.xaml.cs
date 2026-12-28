@@ -118,12 +118,36 @@ namespace EarTrumpet.UI.Views
             ShowAndPosition();
         }
 
+        public void ShowForMemoryClean(EarTrumpet.DataModel.Memory.MemoryCleanResult result)
+        {
+            var cfg = _settings.MemoryCleaner;
+            _viewModel.SetMemoryCleanResult(result, cfg.WarningLevelPercent, cfg.DangerLevelPercent);
+            ShowAndPosition();
+        }
+
+        private void ApplySizeForCurrentMode()
+        {
+            bool isMemory = _viewModel.Mode == OsdMode.MemoryClean;
+            if (s_isWindows11)
+            {
+                Width = isMemory ? 364 : 340;
+                Height = isMemory ? 94 : 84;
+            }
+            else
+            {
+                Width = isMemory ? 348 : 324;
+                Height = isMemory ? 78 : 68;
+            }
+        }
+
         private void ShowAndPosition()
         {
             if (!_isInitialized)
             {
                 Initialize();
             }
+
+            ApplySizeForCurrentMode();
 
             if (!IsVisible)
             {
@@ -280,6 +304,10 @@ namespace EarTrumpet.UI.Views
 
         private void Window_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
         {
+            if (_viewModel.Mode == OsdMode.MemoryClean)
+            {
+                return;
+            }
             int step = _viewModel.Mode == OsdMode.Brightness ? _settings.BrightnessStep : 2;
             _viewModel.IncrementVolume(Math.Sign(e.Delta) * step);
             ResetHideTimer();

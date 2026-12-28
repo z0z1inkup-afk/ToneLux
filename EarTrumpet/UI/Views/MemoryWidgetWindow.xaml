@@ -1,0 +1,397 @@
+<Window x:Class="EarTrumpet.UI.Views.MemoryWidgetWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowActivated="False"
+        ShowInTaskbar="False"
+        SizeToContent="WidthAndHeight"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType"
+        UseLayoutRounding="True"
+        WindowStyle="None">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="WidgetBoolToVis" />
+
+        <!-- 轻量无圆点圆角进度条 -->
+        <Style x:Key="WidgetProgressBarStyle" TargetType="ProgressBar">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Minimum" Value="0" />
+            <Setter Property="Maximum" Value="100" />
+            <Setter Property="Height" Value="4" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ProgressBar">
+                        <Grid SnapsToDevicePixels="True">
+                            <Border x:Name="PART_Track"
+                                    CornerRadius="2"
+                                    Background="{TemplateBinding Background}" />
+                            <Border x:Name="PART_Indicator"
+                                    HorizontalAlignment="Left"
+                                    CornerRadius="2"
+                                    Background="{TemplateBinding Foreground}" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 悬浮框内嵌清理小按钮 -->
+        <Style x:Key="WidgetCleanButtonStyle" TargetType="Button">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="ToolTip" Value="立即清理内存" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                CornerRadius="5"
+                                Background="{TemplateBinding Background}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.82" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.65" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border x:Name="RootCard"
+            Background="{Binding PanelBackgroundBrush}"
+            BorderBrush="{Binding PanelBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="{Binding PanelCornerRadius}"
+            MouseLeftButtonDown="RootCard_MouseLeftButtonDown"
+            SnapsToDevicePixels="True"
+            ToolTip="{Binding TooltipText}">
+        <Border.ContextMenu>
+            <ContextMenu>
+                <MenuItem Command="{Binding CleanNowCommand}" Header="立即清理内存" />
+                <Separator />
+                <MenuItem Command="{Binding ToggleDisplayModeCommand}" Header="{Binding ToggleDisplayModeMenuText}" />
+                <MenuItem Header="显示样式">
+                    <MenuItem Command="{Binding SetStyleCompactCommand}"
+                              Header="极简胶囊"
+                              IsChecked="{Binding IsStyleCompact, Mode=OneWay}" />
+                    <MenuItem Command="{Binding SetStyleStandardCommand}"
+                              Header="标准卡片"
+                              IsChecked="{Binding IsStyleStandard, Mode=OneWay}" />
+                    <MenuItem Command="{Binding SetStyleDetailedCommand}"
+                              Header="详细面板"
+                              IsChecked="{Binding IsStyleDetailed, Mode=OneWay}" />
+                </MenuItem>
+                <MenuItem Header="锁定位置"
+                          IsCheckable="True"
+                          IsChecked="{Binding IsLockPosition, Mode=TwoWay}"
+                          IsEnabled="{Binding IsDesktopMode}" />
+                <Separator />
+                <MenuItem Command="{Binding OpenSettingsCommand}" Header="内存清理设置" />
+                <MenuItem Command="{Binding HideWidgetCommand}" Header="隐藏悬浮框" />
+            </ContextMenu>
+        </Border.ContextMenu>
+
+        <Grid>
+            <!-- 1. 任务栏极简模式（单行） -->
+            <Grid Height="30"
+                  Margin="8,0"
+                  Visibility="{Binding ShowTaskbarCompactView, Converter={StaticResource WidgetBoolToVis}}">
+                <StackPanel VerticalAlignment="Center" Margin="0,0,0,2" Orientation="Horizontal">
+                    <TextBlock Margin="0,0,5,0"
+                               VerticalAlignment="Center"
+                               FontFamily="Segoe MDL2 Assets"
+                               FontSize="12"
+                               Foreground="{Binding PhysicalAccentBrush}"
+                               Text="&#xE950;" />
+                    <TextBlock VerticalAlignment="Center"
+                               FontSize="11.5"
+                               Foreground="{Binding SecondaryTextBrush}"
+                               Text="内存 " />
+                    <TextBlock VerticalAlignment="Center"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="{Binding PrimaryTextBrush}"
+                               Text="{Binding PhysicalPercentText}" />
+                    <TextBlock Margin="5,0,0,0"
+                               VerticalAlignment="Center"
+                               FontSize="11"
+                               Foreground="{Binding SecondaryTextBrush}"
+                               Text="{Binding PhysicalShortUsedText}" />
+                </StackPanel>
+                <ProgressBar Height="2.5"
+                             Margin="0,0,0,2"
+                             VerticalAlignment="Bottom"
+                             Background="{Binding TrackBackgroundBrush}"
+                             Foreground="{Binding PhysicalAccentBrush}"
+                             Style="{StaticResource WidgetProgressBarStyle}"
+                             Value="{Binding PhysicalPercent, Mode=OneWay}" />
+            </Grid>
+
+            <!-- 2. 任务栏双行紧凑模式（标准/详细在任务栏内自动压紧防溢出） -->
+            <StackPanel Height="38"
+                        MinWidth="136"
+                        Margin="9,2"
+                        VerticalAlignment="Center"
+                        Visibility="{Binding ShowTaskbarDualLineView, Converter={StaticResource WidgetBoolToVis}}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               Foreground="{Binding PrimaryTextBrush}">
+                        <Run Text="内存 " />
+                        <Run Text="{Binding PhysicalPercentText, Mode=OneWay}" />
+                    </TextBlock>
+                    <TextBlock Grid.Column="2"
+                               Margin="8,0,0,0"
+                               FontSize="10.5"
+                               Foreground="{Binding SecondaryTextBrush}"
+                               Text="{Binding PhysicalShortUsedText}" />
+                </Grid>
+                <ProgressBar Height="3"
+                             Margin="0,2,0,2"
+                             Background="{Binding TrackBackgroundBrush}"
+                             Foreground="{Binding PhysicalAccentBrush}"
+                             Style="{StaticResource WidgetProgressBarStyle}"
+                             Value="{Binding PhysicalPercent, Mode=OneWay}" />
+                <TextBlock FontSize="10"
+                           Foreground="{Binding SecondaryTextBrush}">
+                    <Run Text="虚拟 " />
+                    <Run Text="{Binding PageFilePercentText, Mode=OneWay}" />
+                    <Run Text=" · 缓存 " />
+                    <Run Text="{Binding SystemCacheUsedText, Mode=OneWay}" />
+                </TextBlock>
+            </StackPanel>
+
+            <!-- 3. 桌面极简胶囊 -->
+            <Grid MinWidth="172"
+                  Height="38"
+                  Margin="10,0,8,0"
+                  Visibility="{Binding ShowDesktopCompactView, Converter={StaticResource WidgetBoolToVis}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0"
+                           Margin="0,0,7,3"
+                           VerticalAlignment="Center"
+                           FontFamily="Segoe MDL2 Assets"
+                           FontSize="13.5"
+                           Foreground="{Binding PhysicalAccentBrush}"
+                           Text="&#xE950;" />
+                <StackPanel Grid.Column="1"
+                            Margin="0,0,8,3"
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal">
+                    <TextBlock VerticalAlignment="Center"
+                               FontSize="12"
+                               Foreground="{Binding SecondaryTextBrush}"
+                               Text="内存 " />
+                    <TextBlock VerticalAlignment="Center"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               Foreground="{Binding PrimaryTextBrush}"
+                               Text="{Binding PhysicalPercentText}" />
+                    <TextBlock Margin="6,0,0,0"
+                               VerticalAlignment="Center"
+                               FontSize="11.5"
+                               Foreground="{Binding SecondaryTextBrush}"
+                               Text="{Binding PhysicalShortUsedText}" />
+                </StackPanel>
+                <Button Grid.Column="2"
+                        Margin="0,0,0,3"
+                        VerticalAlignment="Center"
+                        Background="{Binding ActionButtonBgBrush}"
+                        Command="{Binding CleanNowCommand}"
+                        Style="{StaticResource WidgetCleanButtonStyle}">
+                    <TextBlock FontFamily="Segoe MDL2 Assets"
+                               FontSize="11.5"
+                               Foreground="{Binding PrimaryTextBrush}"
+                               Text="&#xE74D;" />
+                </Button>
+                <ProgressBar Grid.ColumnSpan="3"
+                             Height="3"
+                             Margin="0,0,2,4"
+                             VerticalAlignment="Bottom"
+                             Background="{Binding TrackBackgroundBrush}"
+                             Foreground="{Binding PhysicalAccentBrush}"
+                             Style="{StaticResource WidgetProgressBarStyle}"
+                             Value="{Binding PhysicalPercent, Mode=OneWay}" />
+            </Grid>
+
+            <!-- 4. 桌面标准卡片 -->
+            <StackPanel Width="232"
+                        Margin="12,10"
+                        Visibility="{Binding ShowDesktopStandardView, Converter={StaticResource WidgetBoolToVis}}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Orientation="Horizontal">
+                        <TextBlock Margin="0,0,6,0"
+                                   VerticalAlignment="Center"
+                                   FontFamily="Segoe MDL2 Assets"
+                                   FontSize="13"
+                                   Foreground="{Binding PhysicalAccentBrush}"
+                                   Text="&#xE950;" />
+                        <TextBlock VerticalAlignment="Center"
+                                   FontSize="12.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{Binding PrimaryTextBrush}"
+                                   Text="物理内存" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1"
+                               Margin="0,0,8,0"
+                               VerticalAlignment="Center"
+                               FontSize="14"
+                               FontWeight="SemiBold"
+                               Foreground="{Binding PrimaryTextBrush}"
+                               Text="{Binding PhysicalPercentText}" />
+                    <Button Grid.Column="2"
+                            Background="{Binding ActionButtonBgBrush}"
+                            Command="{Binding CleanNowCommand}"
+                            Style="{StaticResource WidgetCleanButtonStyle}">
+                        <TextBlock FontFamily="Segoe MDL2 Assets"
+                                   FontSize="11.5"
+                                   Foreground="{Binding PrimaryTextBrush}"
+                                   Text="&#xE74D;" />
+                    </Button>
+                </Grid>
+
+                <ProgressBar Height="6"
+                             Margin="0,8,0,6"
+                             Background="{Binding TrackBackgroundBrush}"
+                             Foreground="{Binding PhysicalAccentBrush}"
+                             Style="{StaticResource WidgetProgressBarStyle}"
+                             Value="{Binding PhysicalPercent, Mode=OneWay}" />
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0"
+                               FontSize="11.5"
+                               Foreground="{Binding SecondaryTextBrush}"
+                               Text="{Binding PhysicalUsagePairText}" />
+                    <TextBlock Grid.Column="1"
+                               FontSize="11"
+                               Foreground="{Binding SecondaryTextBrush}"
+                               Text="双击清理" />
+                </Grid>
+            </StackPanel>
+
+            <!-- 5. 桌面详细面板 -->
+            <StackPanel Width="264"
+                        Margin="12,10"
+                        Visibility="{Binding ShowDesktopDetailedView, Converter={StaticResource WidgetBoolToVis}}">
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Orientation="Horizontal">
+                        <TextBlock Margin="0,0,6,0"
+                                   VerticalAlignment="Center"
+                                   FontFamily="Segoe MDL2 Assets"
+                                   FontSize="13.5"
+                                   Foreground="{Binding PhysicalAccentBrush}"
+                                   Text="&#xE950;" />
+                        <TextBlock VerticalAlignment="Center"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   Foreground="{Binding PrimaryTextBrush}"
+                                   Text="实时内存监控" />
+                    </StackPanel>
+                    <Button Grid.Column="1"
+                            Background="{Binding ActionButtonBgBrush}"
+                            Command="{Binding CleanNowCommand}"
+                            Style="{StaticResource WidgetCleanButtonStyle}">
+                        <TextBlock FontFamily="Segoe MDL2 Assets"
+                                   FontSize="11.5"
+                                   Foreground="{Binding PrimaryTextBrush}"
+                                   Text="&#xE74D;" />
+                    </Button>
+                </Grid>
+
+                <!-- 物理内存 -->
+                <Grid Margin="0,0,0,3">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock FontSize="11.5" Foreground="{Binding SecondaryTextBrush}" Text="物理内存" />
+                    <TextBlock Grid.Column="1" FontSize="11.5" FontWeight="SemiBold" Foreground="{Binding PrimaryTextBrush}">
+                        <Run Text="{Binding PhysicalUsagePairText, Mode=OneWay}" />
+                        <Run Text=" · " />
+                        <Run Text="{Binding PhysicalPercentText, Mode=OneWay}" />
+                    </TextBlock>
+                </Grid>
+                <ProgressBar Height="5"
+                             Margin="0,0,0,7"
+                             Background="{Binding TrackBackgroundBrush}"
+                             Foreground="{Binding PhysicalAccentBrush}"
+                             Style="{StaticResource WidgetProgressBarStyle}"
+                             Value="{Binding PhysicalPercent, Mode=OneWay}" />
+
+                <!-- 虚拟内存（提交） -->
+                <Grid Margin="0,0,0,3">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock FontSize="11.5" Foreground="{Binding SecondaryTextBrush}" Text="虚拟内存" />
+                    <TextBlock Grid.Column="1" FontSize="11.5" FontWeight="SemiBold" Foreground="{Binding PrimaryTextBrush}">
+                        <Run Text="{Binding PageFileUsagePairText, Mode=OneWay}" />
+                        <Run Text=" · " />
+                        <Run Text="{Binding PageFilePercentText, Mode=OneWay}" />
+                    </TextBlock>
+                </Grid>
+                <ProgressBar Height="5"
+                             Margin="0,0,0,7"
+                             Background="{Binding TrackBackgroundBrush}"
+                             Foreground="{Binding PageFileAccentBrush}"
+                             Style="{StaticResource WidgetProgressBarStyle}"
+                             Value="{Binding PageFilePercent, Mode=OneWay}" />
+
+                <!-- 系统文件缓存 -->
+                <Grid Margin="0,0,0,3">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock FontSize="11.5" Foreground="{Binding SecondaryTextBrush}" Text="系统缓存" />
+                    <TextBlock Grid.Column="1" FontSize="11.5" FontWeight="SemiBold" Foreground="{Binding PrimaryTextBrush}">
+                        <Run Text="{Binding SystemCacheUsedText, Mode=OneWay}" />
+                        <Run Text=" · " />
+                        <Run Text="{Binding SystemCachePercentText, Mode=OneWay}" />
+                    </TextBlock>
+                </Grid>
+                <ProgressBar Height="5"
+                             Background="{Binding TrackBackgroundBrush}"
+                             Foreground="{Binding PhysicalAccentBrush}"
+                             Style="{StaticResource WidgetProgressBarStyle}"
+                             Value="{Binding SystemCachePercent, Mode=OneWay}" />
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>

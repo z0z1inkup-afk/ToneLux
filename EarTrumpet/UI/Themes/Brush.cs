@@ -1,32 +1,38 @@
 ﻿using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Windows;
 
 namespace EarTrumpet.UI.Themes
 {
     public static class Brush
     {
-        private static readonly Dictionary<string, Dictionary<DependencyObject, ThemeBindingInfo<System.Windows.Media.Brush>>> _bindingInfo = 
-            new Dictionary<string, Dictionary<DependencyObject, ThemeBindingInfo<System.Windows.Media.Brush>>>();
+        private static readonly Dictionary<string, ConditionalWeakTable<DependencyObject, ThemeBindingInfo<System.Windows.Media.Brush>>> _bindingInfo =
+            new Dictionary<string, ConditionalWeakTable<DependencyObject, ThemeBindingInfo<System.Windows.Media.Brush>>>();
 
         private static void ImplementPropertyChanged(string propertyName, DependencyObject dependencyObject, object newValue)
         {
             var value = (string)newValue;
 
-            if (!_bindingInfo.ContainsKey(propertyName))
+            ConditionalWeakTable<DependencyObject, ThemeBindingInfo<System.Windows.Media.Brush>> table;
+            if (!_bindingInfo.TryGetValue(propertyName, out table))
             {
-                _bindingInfo[propertyName] = new Dictionary<DependencyObject, ThemeBindingInfo<System.Windows.Media.Brush>>();
+                table = new ConditionalWeakTable<DependencyObject, ThemeBindingInfo<System.Windows.Media.Brush>>();
+                _bindingInfo[propertyName] = table;
             }
 
-            var outgoing = _bindingInfo[propertyName].ContainsKey(dependencyObject) ? _bindingInfo[propertyName][dependencyObject] : null;
-            if (outgoing != null)
+            ThemeBindingInfo<System.Windows.Media.Brush> outgoing;
+            if (table.TryGetValue(dependencyObject, out outgoing))
             {
-                _bindingInfo[propertyName][dependencyObject] = null;
-                outgoing.Leaving();
+                table.Remove(dependencyObject);
+                if (outgoing != null)
+                {
+                    outgoing.Leaving();
+                }
             }
 
             if (!string.IsNullOrWhiteSpace(value))
             {
-                _bindingInfo[propertyName][dependencyObject] = new ThemeBindingInfo<System.Windows.Media.Brush>(dependencyObject, value, propertyName, BrushValueParser.Parse);
+                table.Add(dependencyObject, new ThemeBindingInfo<System.Windows.Media.Brush>(dependencyObject, value, propertyName, BrushValueParser.Parse));
             }
         }
 

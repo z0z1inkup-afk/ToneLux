@@ -4,14 +4,91 @@ using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
 
 namespace EarTrumpet.UI.ViewModels
 {
+    public sealed class BulkObservableCollection<T> : ObservableCollection<T>
+    {
+        private bool _suppressNotification;
+
+        public void ReplaceAll(IEnumerable<T> items)
+        {
+            _suppressNotification = true;
+            try
+            {
+                Items.Clear();
+                if (items != null)
+                {
+                    foreach (var item in items)
+                    {
+                        Items.Add(item);
+                    }
+                }
+            }
+            finally
+            {
+                _suppressNotification = false;
+            }
+
+            OnPropertyChanged(new PropertyChangedEventArgs("Count"));
+            OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
+            OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+        }
+
+        public void AddRange(IEnumerable<T> items)
+        {
+            if (items == null)
+            {
+                return;
+            }
+
+            bool added = false;
+            _suppressNotification = true;
+            try
+            {
+                foreach (var item in items)
+                {
+                    Items.Add(item);
+                    added = true;
+                }
+            }
+            finally
+            {
+                _suppressNotification = false;
+            }
+
+            if (added)
+            {
+                OnPropertyChanged(new PropertyChangedEventArgs("Count"));
+                OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
+                OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+            }
+        }
+
+        protected override void OnCollectionChanged(NotifyCollectionChangedEventArgs e)
+        {
+            if (!_suppressNotification)
+            {
+                base.OnCollectionChanged(e);
+            }
+        }
+
+        protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+        {
+            if (!_suppressNotification)
+            {
+                base.OnPropertyChanged(e);
+            }
+        }
+    }
     public sealed class ContextMenuCategoryOption
     {
         public ContextMenuCategory Category { get; set; }
@@ -35,11 +112,25 @@ namespace EarTrumpet.UI.ViewModels
         private readonly ContextMenuSoftwareAnalyzer _softwareAnalyzer = new ContextMenuSoftwareAnalyzer();
         private readonly Action<string, string, string, string, Action> _showConfirmDialog;
         private readonly Action<string, string, string, string, string, Action, Action> _showThreeButtonDialog;
+        private const int AutoExpandMaxItems = 45;
+        private const int FlatInitialChunkSize = 24;
+        private const int FlatChunkSize = 32;
+        private const int ExpandAllInitialCount = 3;
+        private const int ExpandAllChunkSize = 2;
+
         private readonly List<ContextMenuItemViewModel> _allItems = new List<ContextMenuItemViewModel>();
         private readonly List<ContextMenuItemViewModel> _analyzedItems = new List<ContextMenuItemViewModel>();
+        private List<ContextMenuItemViewModel> _filteredList = new List<ContextMenuItemViewModel>();
+        private IReadOnlyList<ContextMenuBackupRecord> _backupHistoryCache = new ContextMenuBackupRecord[0];
+        private bool _backupItemsDirty = true;
         private readonly DispatcherTimer _searchDebounceTimer;
         private CancellationTokenSource _scanCts;
+        private Task _activeRefreshTask;
         private bool _hasLoadedOnce;
+        private bool _wasFilterActive;
+        private bool _isSearchComposing;
+        private int _flatRenderVersion;
+        private int _expandAllVersion;
         private bool _isSyncingWin11Switch;
         private bool _disposed;
 
@@ -59,10 +150,10 @@ namespace EarTrumpet.UI.ViewModels
             new ContextMenuCategoryOption { Category = ContextMenuCategory.DisabledOnly, Label = "仅看已禁用" }
         };
 
-        public ObservableCollection<ContextMenuItemViewModel> FilteredItems { get; } = new ObservableCollection<ContextMenuItemViewModel>();
-        public ObservableCollection<ContextMenuSoftwareGroupViewModel> SoftwareGroups { get; } = new ObservableCollection<ContextMenuSoftwareGroupViewModel>();
-        public ObservableCollection<ContextMenuBackupItemViewModel> BackupItems { get; } = new ObservableCollection<ContextMenuBackupItemViewModel>();
-        public ObservableCollection<CustomContextMenuItemViewModel> CustomItems { get; } = new ObservableCollection<CustomContextMenuItemViewModel>();
+        public BulkObservableCollection<ContextMenuItemViewModel> FilteredItems { get; } = new BulkObservableCollection<ContextMenuItemViewModel>();
+        public BulkObservableCollection<ContextMenuSoftwareGroupViewModel> SoftwareGroups { get; } = new BulkObservableCollection<ContextMenuSoftwareGroupViewModel>();
+        public BulkObservableCollection<ContextMenuBackupItemViewModel> BackupItems { get; } = new BulkObservableCollection<ContextMenuBackupItemViewModel>();
+        public BulkObservableCollection<CustomContextMenuItemViewModel> CustomItems { get; } = new BulkObservableCollection<CustomContextMenuItemViewModel>();
 
         public ObservableCollection<CustomContextMenuPositionOption> CustomEditorPositionOptions { get; } = new ObservableCollection<CustomContextMenuPositionOption>
         {
@@ -332,9 +423,23 @@ namespace EarTrumpet.UI.ViewModels
                 if (_isGroupedBySoftware != value)
                 {
                     _isGroupedBySoftware = value;
+                    _flatRenderVersion++;
+                    _expandAllVersion++;
                     RaisePropertyChanged(nameof(IsGroupedBySoftware));
                     RaisePropertyChanged(nameof(IsFlatView));
                     RaisePropertyChanged(nameof(ViewModeButtonText));
+
+                    if (_isGroupedBySoftware)
+                    {
+                        if (FilteredItems.Count > 0)
+                        {
+                            FilteredItems.Clear();
+                        }
+                    }
+                    else
+                    {
+                        RenderFlatItemsChunked();
+                    }
                 }
             }
         }
@@ -357,6 +462,25 @@ namespace EarTrumpet.UI.ViewModels
             }
         }
 
+        public bool IsSearchComposing
+        {
+            get => _isSearchComposing;
+            set
+            {
+                if (_isSearchComposing != value)
+                {
+                    _isSearchComposing = value;
+                    if (!value && _searchDebounceTimer.IsEnabled)
+                    {
+                        // 选词上屏后缩短防抖等待并立即触发过滤
+                        _searchDebounceTimer.Stop();
+                        _searchDebounceTimer.Interval = TimeSpan.FromMilliseconds(30);
+                        _searchDebounceTimer.Start();
+                    }
+                }
+            }
+        }
+
         private string _searchText = string.Empty;
         public string SearchText
         {
@@ -368,16 +492,17 @@ namespace EarTrumpet.UI.ViewModels
                     _searchText = value ?? string.Empty;
                     RaisePropertyChanged(nameof(SearchText));
                     RaisePropertyChanged(nameof(HasSearchText));
+                    _searchDebounceTimer.Stop();
                     if (string.IsNullOrEmpty(_searchText))
                     {
-                        _searchDebounceTimer.Stop();
-                        ApplyFilter();
+                        // 异步微延迟清空列表，确保当前帧输入框与退格光标立刻响应
+                        _searchDebounceTimer.Interval = TimeSpan.FromMilliseconds(16);
                     }
                     else
                     {
-                        _searchDebounceTimer.Stop();
-                        _searchDebounceTimer.Start();
+                        _searchDebounceTimer.Interval = TimeSpan.FromMilliseconds(_isSearchComposing ? 320 : 110);
                     }
+                    _searchDebounceTimer.Start();
                 }
             }
         }
@@ -441,6 +566,10 @@ namespace EarTrumpet.UI.ViewModels
                 if (_isBackupSectionExpanded != value)
                 {
                     _isBackupSectionExpanded = value;
+                    if (value && _backupItemsDirty)
+                    {
+                        MaterializeBackupItems();
+                    }
                     RaisePropertyChanged(nameof(IsBackupSectionExpanded));
                     RaisePropertyChanged(nameof(BackupToggleButtonText));
                 }
@@ -514,7 +643,7 @@ namespace EarTrumpet.UI.ViewModels
         public string BackupSummaryText =>
             _pendingRestoreCount > 0
                 ? $"已自动记录 {_pendingRestoreCount} 条可还原更改（支持单条或一键全部还原）"
-                : $"共 {BackupItems.Count} 条历史记录，当前全部处于原始/已还原状态";
+                : $"共 {_backupHistoryCache.Count} 条历史记录，当前全部处于原始/已还原状态";
 
         private int _orphanedCount;
         public int OrphanedCount
@@ -554,7 +683,7 @@ namespace EarTrumpet.UI.ViewModels
             }
         }
 
-        public bool IsFilteredEmpty => !IsLoading && FilteredItems.Count == 0;
+        public bool IsFilteredEmpty => !IsLoading && _filteredList.Count == 0;
 
         private bool _isSoftwareFilterActive;
         public bool IsSoftwareFilterActive
@@ -694,7 +823,24 @@ namespace EarTrumpet.UI.ViewModels
             CancelCustomEditorCommand = new RelayCommand(CancelCustomEditor);
 
             ReloadCustomItems();
-            ReloadBackupHistory();
+            StartBackgroundPrewarmAsync();
+        }
+
+        private async void StartBackgroundPrewarmAsync()
+        {
+            try
+            {
+                await Task.Delay(150);
+                if (_disposed || _hasLoadedOnce || _activeRefreshTask != null)
+                {
+                    return;
+                }
+                _hasLoadedOnce = true;
+                await RefreshAsync();
+            }
+            catch
+            {
+            }
         }
 
         public override void NavigatedTo()
@@ -702,19 +848,49 @@ namespace EarTrumpet.UI.ViewModels
             if (!_hasLoadedOnce)
             {
                 _hasLoadedOnce = true;
-                _ = RefreshAsync();
+                if (_activeRefreshTask == null)
+                {
+                    var dispatcher = Application.Current != null ? Application.Current.Dispatcher : null;
+                    if (dispatcher != null && !dispatcher.HasShutdownStarted)
+                    {
+                        var op = dispatcher.BeginInvoke(
+                            DispatcherPriority.Background,
+                            new Action(() =>
+                            {
+                                if (!_disposed && _activeRefreshTask == null)
+                                {
+                                    var _ = RefreshAsync();
+                                }
+                            }));
+                        GC.KeepAlive(op);
+                    }
+                    else
+                    {
+                        var _ = RefreshAsync();
+                    }
+                }
             }
         }
 
-        public async Task RefreshAsync()
+        public Task RefreshAsync()
+        {
+            var task = RefreshInternalAsync();
+            _activeRefreshTask = task;
+            return task;
+        }
+
+        private async Task RefreshInternalAsync()
         {
             if (_disposed)
             {
                 return;
             }
 
-            _scanCts?.Cancel();
-            _scanCts?.Dispose();
+            if (_scanCts != null)
+            {
+                _scanCts.Cancel();
+                _scanCts.Dispose();
+            }
             _scanCts = new CancellationTokenSource();
             var ct = _scanCts.Token;
 
@@ -729,18 +905,84 @@ namespace EarTrumpet.UI.ViewModels
                     return;
                 }
 
-                _allItems.Clear();
-                foreach (var entry in entries)
+                // 在后台线程完成 ViewModel 构造、搜索索引预热、分组图标预加载以及备份/自定义项读取
+                var prep = await Task.Run(() =>
                 {
-                    _allItems.Add(new ContextMenuItemViewModel(
-                        entry,
-                        OnItemToggleAsync,
-                        OnItemDeleteRequested,
-                        OnItemExportRequested));
+                    var builtItems = new List<ContextMenuItemViewModel>(entries.Count);
+                    var seenIconGroups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                    for (int i = 0; i < entries.Count; i++)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        var entry = entries[i];
+                        var vm = new ContextMenuItemViewModel(
+                            entry,
+                            OnItemToggleAsync,
+                            OnItemDeleteRequested,
+                            OnItemExportRequested);
+                        vm.EnsureSearchIndex();
+                        builtItems.Add(vm);
+
+                        string groupKey = string.IsNullOrWhiteSpace(entry.SoftwareGroupKey)
+                            ? ContextMenuSoftwareAnalyzer.OtherGroupKey
+                            : entry.SoftwareGroupKey;
+                        if (seenIconGroups.Add(groupKey))
+                        {
+                            string iconLoc = !string.IsNullOrWhiteSpace(entry.SoftwareGroupIconLocation)
+                                ? entry.SoftwareGroupIconLocation
+                                : entry.IconLocation;
+                            ContextMenuNative.LoadWpfIcon(iconLoc, entry.FilePath, entry.FallbackExtension);
+                        }
+                    }
+
+                    bool win11Classic = IsWindows11 && _service.IsWin11ClassicMenuEnabled();
+
+                    List<CustomContextMenuDefinition> customDefs;
+                    try
+                    {
+                        customDefs = _customService.LoadAll();
+                    }
+                    catch
+                    {
+                        customDefs = new List<CustomContextMenuDefinition>();
+                    }
+
+                    IReadOnlyList<ContextMenuBackupRecord> history;
+                    try
+                    {
+                        history = _service.GetBackupHistory();
+                    }
+                    catch
+                    {
+                        history = new ContextMenuBackupRecord[0];
+                    }
+
+                    return new
+                    {
+                        Items = builtItems,
+                        Win11Classic = win11Classic,
+                        CustomDefs = customDefs,
+                        History = history
+                    };
+                }, ct);
+
+                if (ct.IsCancellationRequested || _disposed)
+                {
+                    return;
                 }
 
+                // 先让出当前渲染帧，再一次性提交结果，确保切页动画与交互流畅
+                await Dispatcher.Yield(DispatcherPriority.Background);
+                if (ct.IsCancellationRequested || _disposed)
+                {
+                    return;
+                }
+
+                _allItems.Clear();
+                _allItems.AddRange(prep.Items);
+
                 _isSyncingWin11Switch = true;
-                _isWin11ClassicMenuEnabled = IsWindows11 && _service.IsWin11ClassicMenuEnabled();
+                _isWin11ClassicMenuEnabled = prep.Win11Classic;
                 RaisePropertyChanged(nameof(IsWin11ClassicMenuEnabled));
                 _isSyncingWin11Switch = false;
 
@@ -756,9 +998,9 @@ namespace EarTrumpet.UI.ViewModels
                     }
                 }
 
+                ApplyCustomDefinitions(prep.CustomDefs);
+                ReloadBackupHistory(prep.History);
                 ApplyFilter();
-                ReloadCustomItems();
-                ReloadBackupHistory();
                 StatusMessage = IsSoftwareFilterActive
                     ? $"已刷新「{AnalyzedSoftwareName}」的右键菜单分析，共命中 {_analyzedItems.Count} 项。"
                     : $"扫描完成，共发现 {_allItems.Count} 个右键菜单项目。";
@@ -779,14 +1021,19 @@ namespace EarTrumpet.UI.ViewModels
 
         private void ApplyFilter()
         {
-            var cat = SelectedCategory?.Category ?? ContextMenuCategory.All;
-            string q = (_searchText ?? string.Empty).Trim();
-            bool autoExpand = !string.IsNullOrEmpty(q) || IsSoftwareFilterActive;
+            _flatRenderVersion++;
+            _expandAllVersion++;
 
-            if (!autoExpand)
+            var cat = SelectedCategory != null ? SelectedCategory.Category : ContextMenuCategory.All;
+            string q = (_searchText ?? string.Empty).Trim();
+            bool isFilterActive = !string.IsNullOrEmpty(q) || IsSoftwareFilterActive;
+
+            // 仅在非筛选状态快照用户手动展开的分组，避免搜索自动展开污染记忆
+            if (!_wasFilterActive)
             {
                 SyncManualExpandedKeys();
             }
+            _wasFilterActive = isFilterActive;
 
             IEnumerable<ContextMenuItemViewModel> query = IsSoftwareFilterActive ? _analyzedItems : _allItems;
             if (!IsSoftwareFilterActive)
@@ -816,19 +1063,106 @@ namespace EarTrumpet.UI.ViewModels
                     effectiveTerms = rawTerms;
                 }
 
-                query = query.Where(i => effectiveTerms.All(term => MatchesSearchTerm(i, term)));
-            }
+                var preparedTerms = new PreparedSearchTerm[effectiveTerms.Length];
+                for (int i = 0; i < effectiveTerms.Length; i++)
+                {
+                    preparedTerms[i] = PreparedSearchTerm.Create(effectiveTerms[i]);
+                }
 
-            var filteredList = query.ToList();
-            FilteredItems.Clear();
-            foreach (var item in filteredList)
+                var matched = new List<ContextMenuItemViewModel>();
+                foreach (var item in query)
+                {
+                    bool allMatch = true;
+                    for (int i = 0; i < preparedTerms.Length; i++)
+                    {
+                        if (!item.MatchesSearch(preparedTerms[i]))
+                        {
+                            allMatch = false;
+                            break;
+                        }
+                    }
+                    if (allMatch)
+                    {
+                        matched.Add(item);
+                    }
+                }
+                _filteredList = matched;
+            }
+            else
             {
-                FilteredItems.Add(item);
+                _filteredList = query.ToList();
             }
 
-            RebuildSoftwareGroups(filteredList, autoExpand);
+            // 宽泛单字符搜索命中大量项时保持折叠，防止瞬间实例化数百个子项
+            bool autoExpand = IsSoftwareFilterActive ||
+                              (!string.IsNullOrEmpty(q) && _filteredList.Count <= AutoExpandMaxItems);
+
+            if (IsGroupedBySoftware)
+            {
+                if (FilteredItems.Count > 0)
+                {
+                    FilteredItems.Clear();
+                }
+            }
+            else
+            {
+                RenderFlatItemsChunked();
+            }
+
+            RebuildSoftwareGroups(_filteredList, autoExpand);
             UpdateSummaryText();
             RaisePropertyChanged(nameof(IsFilteredEmpty));
+        }
+
+        private void RenderFlatItemsChunked()
+        {
+            int version = ++_flatRenderVersion;
+            if (_filteredList == null || _filteredList.Count == 0)
+            {
+                FilteredItems.Clear();
+                return;
+            }
+
+            int initialCount = Math.Min(FlatInitialChunkSize, _filteredList.Count);
+            FilteredItems.ReplaceAll(_filteredList.Take(initialCount));
+
+            if (initialCount >= _filteredList.Count)
+            {
+                return;
+            }
+
+            int offset = initialCount;
+            var dispatcher = Application.Current != null ? Application.Current.Dispatcher : null;
+            if (dispatcher == null || dispatcher.HasShutdownStarted)
+            {
+                FilteredItems.AddRange(_filteredList.Skip(offset));
+                return;
+            }
+
+            Action pump = null;
+            pump = () =>
+            {
+                if (_disposed || version != _flatRenderVersion || IsGroupedBySoftware)
+                {
+                    return;
+                }
+
+                int count = Math.Min(FlatChunkSize, _filteredList.Count - offset);
+                if (count > 0)
+                {
+                    FilteredItems.AddRange(_filteredList.GetRange(offset, count));
+                    offset += count;
+                }
+
+                if (offset < _filteredList.Count)
+                {
+                    var op = dispatcher.BeginInvoke(DispatcherPriority.Background, pump);
+                    GC.KeepAlive(op);
+                }
+            };
+
+            var startOp = dispatcher.BeginInvoke(DispatcherPriority.Background, pump);
+            GC.KeepAlive(startOp);
         }
 
         private void SyncManualExpandedKeys()
@@ -848,8 +1182,6 @@ namespace EarTrumpet.UI.ViewModels
 
         private void RebuildSoftwareGroups(List<ContextMenuItemViewModel> items, bool autoExpand)
         {
-            SoftwareGroups.Clear();
-
             var grouped = items
                 .GroupBy(
                     i => string.IsNullOrWhiteSpace(i.Entry.SoftwareGroupKey)
@@ -886,12 +1218,11 @@ namespace EarTrumpet.UI.ViewModels
                 })
                 .OrderBy(x => x.SortOrder)
                 .ThenByDescending(x => x.Count)
-                .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase);
+                .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Select(x => x.ViewModel)
+                .ToList();
 
-            foreach (var g in grouped)
-            {
-                SoftwareGroups.Add(g.ViewModel);
-            }
+            SoftwareGroups.ReplaceAll(grouped);
         }
 
         private static int GetGroupSortOrder(string groupKey, bool isSystemGroup)
@@ -948,21 +1279,75 @@ namespace EarTrumpet.UI.ViewModels
             RaisePropertyChanged(nameof(HasAnalyzedEnabledItems));
 
             SummaryText = OrphanedCount > 0
-                ? $"共 {totalGroups} 个软件 · {_allItems.Count} 项菜单 · 当前显示 {FilteredItems.Count} 项 · 已禁用 {disabledCount} 项 · 失效残留 {OrphanedCount} 项"
-                : $"共 {totalGroups} 个软件 · {_allItems.Count} 项菜单 · 当前显示 {FilteredItems.Count} 项 · 已禁用 {disabledCount} 项";
+                ? $"共 {totalGroups} 个软件 · {_allItems.Count} 项菜单 · 当前显示 {_filteredList.Count} 项 · 已禁用 {disabledCount} 项 · 失效残留 {OrphanedCount} 项"
+                : $"共 {totalGroups} 个软件 · {_allItems.Count} 项菜单 · 当前显示 {_filteredList.Count} 项 · 已禁用 {disabledCount} 项";
         }
 
         private void ExpandAllGroups()
         {
+            int version = ++_expandAllVersion;
+            var pending = new List<ContextMenuSoftwareGroupViewModel>();
+
             foreach (var g in SoftwareGroups)
             {
-                g.IsExpanded = true;
                 _manualExpandedGroupKeys.Add(g.GroupKey);
+                if (!g.IsExpanded)
+                {
+                    pending.Add(g);
+                }
             }
+
+            int initial = Math.Min(ExpandAllInitialCount, pending.Count);
+            for (int i = 0; i < initial; i++)
+            {
+                pending[i].IsExpanded = true;
+            }
+
+            if (initial >= pending.Count)
+            {
+                return;
+            }
+
+            int index = initial;
+            var dispatcher = Application.Current != null ? Application.Current.Dispatcher : null;
+            if (dispatcher == null || dispatcher.HasShutdownStarted)
+            {
+                for (int i = index; i < pending.Count; i++)
+                {
+                    pending[i].IsExpanded = true;
+                }
+                return;
+            }
+
+            Action pump = null;
+            pump = () =>
+            {
+                if (_disposed || version != _expandAllVersion)
+                {
+                    return;
+                }
+
+                int end = Math.Min(index + ExpandAllChunkSize, pending.Count);
+                for (int i = index; i < end; i++)
+                {
+                    pending[i].IsExpanded = true;
+                }
+                index = end;
+
+                if (index < pending.Count)
+                {
+                    var op = dispatcher.BeginInvoke(DispatcherPriority.Background, pump);
+                    GC.KeepAlive(op);
+                }
+            };
+
+            var startOp = dispatcher.BeginInvoke(DispatcherPriority.Background, pump);
+            GC.KeepAlive(startOp);
         }
 
         private void CollapseAllGroups()
         {
+            _expandAllVersion++;
             _manualExpandedGroupKeys.Clear();
             foreach (var g in SoftwareGroups)
             {
@@ -1042,91 +1427,28 @@ namespace EarTrumpet.UI.ViewModels
             group?.RefreshStats();
         }
 
-        private static bool MatchesSearchTerm(ContextMenuItemViewModel item, string term)
+        private void ReloadBackupHistory(IReadOnlyList<ContextMenuBackupRecord> preloaded = null)
         {
-            if (item == null || string.IsNullOrEmpty(term))
-            {
-                return false;
-            }
-
-            if (MatchesSingleToken(item, term))
-            {
-                return true;
-            }
-
-            string normTerm = ContextMenuRegistryHelper.NormalizeForSearch(term);
-            var subTokens = ContextMenuRegistryHelper.SplitCjkBoundaryTokens(normTerm);
-            if (subTokens.Count >= 2)
-            {
-                return subTokens.All(sub => MatchesSingleToken(item, sub));
-            }
-
-            return false;
-        }
-
-        private static bool MatchesSingleToken(ContextMenuItemViewModel item, string term)
-        {
-            string normTerm = ContextMenuRegistryHelper.NormalizeForSearch(term);
-            string compactTerm = ContextMenuRegistryHelper.RemoveAllWhitespace(normTerm);
-            return MatchesField(item.DisplayName, term, normTerm, compactTerm) ||
-                   MatchesField(item.SoftwareGroupName, term, normTerm, compactTerm) ||
-                   MatchesField(item.SubTitle, term, normTerm, compactTerm) ||
-                   MatchesField(item.Entry.SearchKeywords, term, normTerm, compactTerm) ||
-                   MatchesField(item.FullLocationText, term, normTerm, compactTerm) ||
-                   MatchesField(item.FilePath, term, normTerm, compactTerm) ||
-                   MatchesField(item.ClsidText, term, normTerm, compactTerm) ||
-                   (item.Entry.AssociatedTargets != null && item.Entry.AssociatedTargets.Any(t => MatchesField(t, term, normTerm, compactTerm)));
-        }
-
-        private static bool MatchesField(string source, string rawTerm, string normalizedTerm, string compactTerm)
-        {
-            if (string.IsNullOrEmpty(source))
-            {
-                return false;
-            }
-
-            if (ContainsIgnoreCase(source, rawTerm))
-            {
-                return true;
-            }
-
-            if (!string.IsNullOrEmpty(normalizedTerm))
-            {
-                string normSource = ContextMenuRegistryHelper.NormalizeForSearch(source);
-                if (ContainsIgnoreCase(normSource, normalizedTerm))
-                {
-                    return true;
-                }
-
-                if (!string.IsNullOrEmpty(compactTerm))
-                {
-                    string compactSource = ContextMenuRegistryHelper.RemoveAllWhitespace(normSource);
-                    if (ContainsIgnoreCase(compactSource, compactTerm))
-                    {
-                        return true;
-                    }
-                }
-            }
-
-            return false;
-        }
-
-        private static bool ContainsIgnoreCase(string source, string term)
-        {
-            return !string.IsNullOrEmpty(source) &&
-                   source.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0;
-        }
-
-        private void ReloadBackupHistory()
-        {
-            var history = _service.GetBackupHistory();
-            BackupItems.Clear();
-            foreach (var rec in history)
-            {
-                BackupItems.Add(new ContextMenuBackupItemViewModel(rec, OnRestoreSingleRequested));
-            }
-            PendingRestoreCount = history.Count(r => !r.IsRestored);
+            _backupHistoryCache = preloaded ?? _service.GetBackupHistory();
+            _backupItemsDirty = true;
+            PendingRestoreCount = _backupHistoryCache.Count(r => !r.IsRestored);
             RaisePropertyChanged(nameof(BackupSummaryText));
+
+            if (IsBackupSectionExpanded)
+            {
+                MaterializeBackupItems();
+            }
+        }
+
+        private void MaterializeBackupItems()
+        {
+            var list = new List<ContextMenuBackupItemViewModel>(_backupHistoryCache.Count);
+            for (int i = 0; i < _backupHistoryCache.Count; i++)
+            {
+                list.Add(new ContextMenuBackupItemViewModel(_backupHistoryCache[i], OnRestoreSingleRequested));
+            }
+            BackupItems.ReplaceAll(list);
+            _backupItemsDirty = false;
         }
 
         private async void HandleWin11ClassicToggleAsync(bool target)
@@ -1585,19 +1907,32 @@ namespace EarTrumpet.UI.ViewModels
         {
             try
             {
-                var defs = _customService.LoadAll();
+                ApplyCustomDefinitions(_customService.LoadAll());
+            }
+            catch
+            {
+                ApplyCustomDefinitions(null);
+            }
+        }
+
+        private void ApplyCustomDefinitions(IReadOnlyList<CustomContextMenuDefinition> defs)
+        {
+            if (defs == null || defs.Count == 0)
+            {
                 CustomItems.Clear();
-                foreach (var def in defs)
+            }
+            else
+            {
+                var built = new List<CustomContextMenuItemViewModel>(defs.Count);
+                for (int i = 0; i < defs.Count; i++)
                 {
-                    CustomItems.Add(new CustomContextMenuItemViewModel(
-                        def,
+                    built.Add(new CustomContextMenuItemViewModel(
+                        defs[i],
                         OnCustomItemToggleAsync,
                         OnCustomItemEditRequested,
                         OnCustomItemDeleteRequested));
                 }
-            }
-            catch
-            {
+                CustomItems.ReplaceAll(built);
             }
 
             RaisePropertyChanged(nameof(HasCustomItems));
@@ -1862,9 +2197,15 @@ namespace EarTrumpet.UI.ViewModels
         public void Dispose()
         {
             _disposed = true;
+            _flatRenderVersion++;
+            _expandAllVersion++;
             _searchDebounceTimer.Stop();
-            _scanCts?.Cancel();
-            _scanCts?.Dispose();
+            if (_scanCts != null)
+            {
+                _scanCts.Cancel();
+                _scanCts.Dispose();
+                _scanCts = null;
+            }
         }
     }
 }

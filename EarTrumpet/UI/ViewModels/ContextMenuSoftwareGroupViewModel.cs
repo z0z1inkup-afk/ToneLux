@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace EarTrumpet.UI.ViewModels
 {
@@ -23,6 +24,11 @@ namespace EarTrumpet.UI.ViewModels
         private ImageSource _icon;
         private bool _isUpdatingToggle;
 
+        private int _enabledCount;
+        private int _orphanedCount;
+        private bool _hasToggleableItems;
+        private bool _isAnyToggleableEnabled;
+
         public string GroupKey { get; }
         public string DisplayName { get; }
         public string Subtitle { get; }
@@ -31,20 +37,20 @@ namespace EarTrumpet.UI.ViewModels
         public ObservableCollection<ContextMenuItemViewModel> Items { get; }
 
         public int TotalCount => Items.Count;
-        public int EnabledCount => Items.Count(i => i.IsEnabled);
-        public int OrphanedCount => Items.Count(i => i.IsOrphaned);
-        public bool HasOrphaned => OrphanedCount > 0;
+        public int EnabledCount => _enabledCount;
+        public int OrphanedCount => _orphanedCount;
+        public bool HasOrphaned => _orphanedCount > 0;
         public string CountBadgeText => TotalCount + " 项";
-        public string EnabledBadgeText => $"启用 {EnabledCount}/{TotalCount}";
-        public string OrphanedBadgeText => $"残留 {OrphanedCount} 项";
-        public bool HasToggleableItems => Items.Any(i => !i.IsProtected);
+        public string EnabledBadgeText => $"启用 {_enabledCount}/{TotalCount}";
+        public string OrphanedBadgeText => $"残留 {_orphanedCount} 项";
+        public bool HasToggleableItems => _hasToggleableItems;
 
         public bool IsAnyToggleableEnabled
         {
-            get => Items.Any(i => !i.IsProtected && i.IsEnabled);
+            get => _isAnyToggleableEnabled;
             set
             {
-                if (_isUpdatingToggle || !HasToggleableItems || IsAnyToggleableEnabled == value)
+                if (_isUpdatingToggle || !_hasToggleableItems || _isAnyToggleableEnabled == value)
                 {
                     return;
                 }
@@ -75,7 +81,8 @@ namespace EarTrumpet.UI.ViewModels
                     return _icon;
                 }
 
-                if (ContextMenuNative.TryGetCachedIcon(_iconLocation, _fallbackFilePath, _fallbackExtension, out ImageSource cached))
+                ImageSource cached;
+                if (ContextMenuNative.TryGetCachedIcon(_iconLocation, _fallbackFilePath, _fallbackExtension, out cached))
                 {
                     _iconLoaded = true;
                     _icon = cached;
@@ -85,22 +92,36 @@ namespace EarTrumpet.UI.ViewModels
                 if (!_iconLoaded)
                 {
                     _iconLoaded = true;
-                    Task.Run(() =>
-                    {
-                        ImageSource loaded = ContextMenuNative.LoadWpfIcon(_iconLocation, _fallbackFilePath, _fallbackExtension);
-                        if (loaded != null)
-                        {
-                            _icon = loaded;
-                            var dispatcher = Application.Current?.Dispatcher;
-                            if (dispatcher != null && !dispatcher.HasShutdownStarted)
-                            {
-                                dispatcher.BeginInvoke(new Action(() => RaisePropertyChanged(nameof(Icon))));
-                            }
-                        }
-                    });
+                    LoadIconAsync();
                 }
 
                 return _icon;
+            }
+        }
+
+        private async void LoadIconAsync()
+        {
+            try
+            {
+                ImageSource loaded = await ContextMenuNative.LoadWpfIconAsync(
+                    _iconLocation,
+                    _fallbackFilePath,
+                    _fallbackExtension).ConfigureAwait(false);
+                if (loaded != null)
+                {
+                    _icon = loaded;
+                    var dispatcher = Application.Current != null ? Application.Current.Dispatcher : null;
+                    if (dispatcher != null && !dispatcher.HasShutdownStarted)
+                    {
+                        var op = dispatcher.BeginInvoke(
+                            DispatcherPriority.Background,
+                            new Action(() => RaisePropertyChanged(nameof(Icon))));
+                        GC.KeepAlive(op);
+                    }
+                }
+            }
+            catch
+            {
             }
         }
 
@@ -123,13 +144,22 @@ namespace EarTrumpet.UI.ViewModels
             _isExpanded = initialExpanded;
 
             Items = new ObservableCollection<ContextMenuItemViewModel>(items ?? Enumerable.Empty<ContextMenuItemViewModel>());
+            RecalculateStats();
 
-            var iconSourceEntry = Items
-                .Select(i => i.Entry)
-                .FirstOrDefault(e => !string.IsNullOrWhiteSpace(e.SoftwareGroupIconLocation) ||
-                                     !string.IsNullOrWhiteSpace(e.IconLocation) ||
-                                     !string.IsNullOrWhiteSpace(e.FilePath) ||
-                                     !string.IsNullOrWhiteSpace(e.FallbackExtension));
+            ContextMenuEntry iconSourceEntry = null;
+            for (int i = 0; i < Items.Count; i++)
+            {
+                var e = Items[i].Entry;
+                if (!string.IsNullOrWhiteSpace(e.SoftwareGroupIconLocation) ||
+                    !string.IsNullOrWhiteSpace(e.IconLocation) ||
+                    !string.IsNullOrWhiteSpace(e.FilePath) ||
+                    !string.IsNullOrWhiteSpace(e.FallbackExtension))
+                {
+                    iconSourceEntry = e;
+                    break;
+                }
+            }
+
             if (iconSourceEntry != null)
             {
                 _iconLocation = !string.IsNullOrWhiteSpace(iconSourceEntry.SoftwareGroupIconLocation)
@@ -140,6 +170,41 @@ namespace EarTrumpet.UI.ViewModels
             }
 
             ToggleExpandCommand = new RelayCommand(() => IsExpanded = !IsExpanded);
+        }
+
+        private void RecalculateStats()
+        {
+            int enabled = 0;
+            int orphaned = 0;
+            bool hasToggleable = false;
+            bool anyToggleableEnabled = false;
+
+            for (int i = 0; i < Items.Count; i++)
+            {
+                var item = Items[i];
+                bool itemEnabled = item.IsEnabled;
+                if (itemEnabled)
+                {
+                    enabled++;
+                }
+                if (item.IsOrphaned)
+                {
+                    orphaned++;
+                }
+                if (!item.IsProtected)
+                {
+                    hasToggleable = true;
+                    if (itemEnabled)
+                    {
+                        anyToggleableEnabled = true;
+                    }
+                }
+            }
+
+            _enabledCount = enabled;
+            _orphanedCount = orphaned;
+            _hasToggleableItems = hasToggleable;
+            _isAnyToggleableEnabled = anyToggleableEnabled;
         }
 
         private async void HandleGroupToggleAsync(bool targetState)
@@ -165,6 +230,7 @@ namespace EarTrumpet.UI.ViewModels
             _isUpdatingToggle = true;
             try
             {
+                RecalculateStats();
                 RaisePropertyChanged(nameof(TotalCount));
                 RaisePropertyChanged(nameof(EnabledCount));
                 RaisePropertyChanged(nameof(OrphanedCount));

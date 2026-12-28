@@ -440,7 +440,17 @@
                 <TextBlock FontSize="13" FontWeight="SemiBold" Margin="0,0,0,8"
                            Theme:Brush.Foreground="Text"
                            Text="自动备份记录（每次开关与彻底删除都会自动记录于此）" />
-                <ItemsControl ItemsSource="{Binding BackupItems}">
+                <ItemsControl>
+                    <ItemsControl.Style>
+                        <Style TargetType="ItemsControl">
+                            <Setter Property="ItemsSource" Value="{x:Null}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsBackupSectionExpanded}" Value="True">
+                                    <Setter Property="ItemsSource" Value="{Binding BackupItems}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ItemsControl.Style>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Border Padding="10,8"
@@ -843,7 +853,8 @@
                       ItemsSource="{Binding CategoryOptions}"
                       SelectedItem="{Binding SelectedCategory, Mode=TwoWay}" />
             <Grid Grid.Column="2">
-                <TextBox MinWidth="180"
+                <TextBox x:Name="SearchBox"
+                         MinWidth="180"
                          Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                          ToolTip="按软件名、菜单名、扩展名、路径或 CLSID 过滤" />
                 <TextBlock Margin="12,0,12,0"
@@ -854,10 +865,10 @@
                            Theme:Brush.Foreground="Light=#FF8A8A8A, Dark=#FF8A8A8A, HighContrast=GrayText">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
-                            <Setter Property="Visibility" Value="Visible" />
+                            <Setter Property="Visibility" Value="Collapsed" />
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding HasSearchText}" Value="True">
-                                    <Setter Property="Visibility" Value="Collapsed" />
+                                <DataTrigger Binding="{Binding Text.Length, ElementName=SearchBox}" Value="0">
+                                    <Setter Property="Visibility" Value="Visible" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -887,9 +898,18 @@
                        Text="当前筛选条件下没有匹配的右键菜单项目。" />
         </Border>
 
-        <!-- 5A. 按软件归纳分组视图（默认折叠，点击展开） -->
-        <ItemsControl ItemsSource="{Binding SoftwareGroups}"
-                      Visibility="{Binding IsGroupedBySoftware, Converter={StaticResource BoolToVis}}">
+        <!-- 5A. 按软件归纳分组视图（默认折叠，点击展开，切出时卸载视觉树） -->
+        <ItemsControl Visibility="{Binding IsGroupedBySoftware, Converter={StaticResource BoolToVis}}">
+            <ItemsControl.Style>
+                <Style TargetType="ItemsControl">
+                    <Setter Property="ItemsSource" Value="{x:Null}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsGroupedBySoftware}" Value="True">
+                            <Setter Property="ItemsSource" Value="{Binding SoftwareGroups}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ItemsControl.Style>
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
                     <Border Style="{StaticResource SettingsCardBorderStyle}" Padding="14,11">
@@ -980,9 +1000,18 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <!-- 5B. 平铺列表视图（可选切换） -->
-        <ItemsControl ItemsSource="{Binding FilteredItems}"
-                      Visibility="{Binding IsFlatView, Converter={StaticResource BoolToVis}}">
+        <!-- 5B. 平铺列表视图（仅在切入时绑定数据源，默认分组视图零节点开销） -->
+        <ItemsControl Visibility="{Binding IsFlatView, Converter={StaticResource BoolToVis}}">
+            <ItemsControl.Style>
+                <Style TargetType="ItemsControl">
+                    <Setter Property="ItemsSource" Value="{x:Null}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsFlatView}" Value="True">
+                            <Setter Property="ItemsSource" Value="{Binding FilteredItems}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ItemsControl.Style>
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
                     <Border Style="{StaticResource SettingsCardBorderStyle}" Padding="14,11">

@@ -12,15 +12,12 @@ namespace EarTrumpet.UI.ViewModels
 
         public string VersionText { get; }
 
-        public ICommand OpenSoundsControlPanelCommand { get; }
-        public ICommand OpenPlaybackDevicesCommand { get; }
-        public ICommand OpenRecordingDevicesCommand { get; }
-        public ICommand OpenLegacyMixerCommand { get; }
         public ICommand OpenRepoCommand { get; }
         public ICommand OpenDiagnosticsCommand { get; }
         public ICommand OpenEarTrumpetRefCommand { get; }
-        public ICommand OpenNewtonsoftRefCommand { get; }
         public ICommand OpenTranslucentTbRefCommand { get; }
+        public ICommand OpenMemReductRefCommand { get; }
+        public ICommand OpenNewtonsoftRefCommand { get; }
 
         public SettingsAboutSystemPageViewModel(Action openDiagnostics, AppSettings settings) : base(null)
         {
@@ -30,16 +27,12 @@ namespace EarTrumpet.UI.ViewModels
             Glyph = "\xE946";
             VersionText = $"ToneLux {App.PackageVersion}";
 
-            OpenSoundsControlPanelCommand = new RelayCommand(() => LegacyControlPanelHelper.Open("sounds"));
-            OpenPlaybackDevicesCommand = new RelayCommand(() => LegacyControlPanelHelper.Open("playback"));
-            OpenRecordingDevicesCommand = new RelayCommand(() => LegacyControlPanelHelper.Open("recording"));
-            OpenLegacyMixerCommand = new RelayCommand(LegacyControlPanelHelper.StartLegacyAudioMixer);
-
             OpenRepoCommand = new RelayCommand(() => ProcessHelper.StartNoThrow("https://github.com/z0z1inkup-afk/ToneLux"));
             OpenDiagnosticsCommand = new RelayCommand(OpenDiagnostics);
             OpenEarTrumpetRefCommand = new RelayCommand(() => ProcessHelper.StartNoThrow("https://github.com/File-New-Project/EarTrumpet"));
-            OpenNewtonsoftRefCommand = new RelayCommand(() => ProcessHelper.StartNoThrow("https://github.com/JamesNK/Newtonsoft.Json"));
             OpenTranslucentTbRefCommand = new RelayCommand(() => ProcessHelper.StartNoThrow("https://github.com/TranslucentTB/TranslucentTB"));
+            OpenMemReductRefCommand = new RelayCommand(() => ProcessHelper.StartNoThrow("https://github.com/henrypp/memreduct"));
+            OpenNewtonsoftRefCommand = new RelayCommand(() => ProcessHelper.StartNoThrow("https://github.com/JamesNK/Newtonsoft.Json"));
         }
 
         private void OpenDiagnostics()

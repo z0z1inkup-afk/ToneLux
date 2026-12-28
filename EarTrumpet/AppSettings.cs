@@ -1,4 +1,5 @@
-﻿using EarTrumpet.DataModel.Storage;
+﻿using EarTrumpet.DataModel.Memory;
+using EarTrumpet.DataModel.Storage;
 using EarTrumpet.DataModel.Taskbar;
 using EarTrumpet.Interop.Helpers;
 using EarTrumpet.UI.Helpers;
@@ -27,6 +28,10 @@ namespace EarTrumpet
         public event Action<bool> ShowBrightnessInFlyoutChanged;
         public event Action<bool> BrightnessSyncEnabledChanged;
         public event Action TaskbarTransparencySettingsChanged;
+        public event Action MemoryCleanHotkeyTyped;
+        public event Action MemoryCleanerSettingsChanged;
+        public event Action MemoryWidgetHotkeyTyped;
+        public event Action MemoryWidgetSettingsChanged;
 
         private ISettingsBag _settings = StorageFactory.GetSettings();
 
@@ -41,6 +46,8 @@ namespace EarTrumpet
             HotkeyManager.Current.Register(SwitchRecordingDeviceHotkey);
             HotkeyManager.Current.Register(BrightnessUpHotkey);
             HotkeyManager.Current.Register(BrightnessDownHotkey);
+            HotkeyManager.Current.Register(MemoryCleanHotkey);
+            HotkeyManager.Current.Register(MemoryWidgetHotkey);
 
             HotkeyManager.Current.KeyPressed += (hotkey) =>
             {
@@ -88,6 +95,16 @@ namespace EarTrumpet
                 {
                     Trace.WriteLine("AppSettings BrightnessDownHotkeyTyped");
                     BrightnessDownHotkeyTyped?.Invoke();
+                }
+                else if (hotkey.Equals(MemoryCleanHotkey))
+                {
+                    Trace.WriteLine("AppSettings MemoryCleanHotkeyTyped");
+                    MemoryCleanHotkeyTyped?.Invoke();
+                }
+                else if (hotkey.Equals(MemoryWidgetHotkey))
+                {
+                    Trace.WriteLine("AppSettings MemoryWidgetHotkeyTyped");
+                    MemoryWidgetHotkeyTyped?.Invoke();
                 }
             };
         }
@@ -280,6 +297,58 @@ namespace EarTrumpet
                 HotkeyManager.Current.Unregister(BrightnessDownHotkey);
                 _settings.Set("BrightnessDownHotkey", value);
                 HotkeyManager.Current.Register(BrightnessDownHotkey);
+            }
+        }
+
+        public HotkeyData MemoryCleanHotkey
+        {
+            get => _settings.Get("MemoryCleanHotkey", new HotkeyData { });
+            set
+            {
+                HotkeyManager.Current.Unregister(MemoryCleanHotkey);
+                _settings.Set("MemoryCleanHotkey", value);
+                HotkeyManager.Current.Register(MemoryCleanHotkey);
+            }
+        }
+
+        public MemoryCleanerSettings MemoryCleaner
+        {
+            get
+            {
+                var value = _settings.Get("MemoryCleaner", MemoryCleanerSettings.CreateDefault());
+                return (value ?? MemoryCleanerSettings.CreateDefault()).Normalize();
+            }
+            set
+            {
+                var normalized = (value ?? MemoryCleanerSettings.CreateDefault()).Normalize();
+                _settings.Set("MemoryCleaner", normalized);
+                MemoryCleanerSettingsChanged?.Invoke();
+            }
+        }
+
+        public HotkeyData MemoryWidgetHotkey
+        {
+            get => _settings.Get("MemoryWidgetHotkey", new HotkeyData { });
+            set
+            {
+                HotkeyManager.Current.Unregister(MemoryWidgetHotkey);
+                _settings.Set("MemoryWidgetHotkey", value);
+                HotkeyManager.Current.Register(MemoryWidgetHotkey);
+            }
+        }
+
+        public MemoryWidgetSettings MemoryWidget
+        {
+            get
+            {
+                var value = _settings.Get("MemoryWidget", MemoryWidgetSettings.CreateDefault());
+                return (value ?? MemoryWidgetSettings.CreateDefault()).Normalize();
+            }
+            set
+            {
+                var normalized = (value ?? MemoryWidgetSettings.CreateDefault()).Normalize();
+                _settings.Set("MemoryWidget", normalized);
+                MemoryWidgetSettingsChanged?.Invoke();
             }
         }
 

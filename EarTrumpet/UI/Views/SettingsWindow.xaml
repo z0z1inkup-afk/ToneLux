@@ -51,6 +51,9 @@
             <DataTemplate DataType="{x:Type vm:SettingsContextMenuPageViewModel}">
                 <views:SettingsContextMenuPage />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:SettingsMemoryPageViewModel}">
+                <views:SettingsMemoryPage />
+            </DataTemplate>
             <DataTemplate DataType="{x:Type vm:AddonAboutPageViewModel}">
                 <StackPanel Orientation="Vertical">
                     <Border Style="{StaticResource SettingsCardBorderStyle}">
@@ -69,7 +72,7 @@
         <!-- 背景层：左侧温和侧栏 + 右侧原生设置底色 -->
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="230" />
+                <ColumnDefinition Width="210" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
@@ -108,7 +111,7 @@
             <!-- 主体：左侧 5 项扁平导航 + 右侧卡片内容区 -->
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="230" />
+                    <ColumnDefinition Width="210" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 

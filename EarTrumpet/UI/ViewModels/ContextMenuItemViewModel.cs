@@ -4,16 +4,67 @@ using Microsoft.Win32;
 using System;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace EarTrumpet.UI.ViewModels
 {
+    internal struct PreparedSearchToken
+    {
+        public readonly string Raw;
+        public readonly string Normalized;
+        public readonly string Compact;
+
+        public PreparedSearchToken(string raw, string normalized, string compact)
+        {
+            Raw = raw;
+            Normalized = normalized;
+            Compact = compact;
+        }
+    }
+
+    internal struct PreparedSearchTerm
+    {
+        public readonly PreparedSearchToken Primary;
+        public readonly PreparedSearchToken[] SubTokens;
+
+        private PreparedSearchTerm(PreparedSearchToken primary, PreparedSearchToken[] subTokens)
+        {
+            Primary = primary;
+            SubTokens = subTokens;
+        }
+
+        public static PreparedSearchTerm Create(string rawTerm)
+        {
+            string normTerm = ContextMenuRegistryHelper.NormalizeForSearch(rawTerm);
+            string compactTerm = ContextMenuRegistryHelper.RemoveAllWhitespace(normTerm);
+            var primary = new PreparedSearchToken(rawTerm, normTerm, compactTerm);
+
+            var subTokenList = ContextMenuRegistryHelper.SplitCjkBoundaryTokens(normTerm);
+            PreparedSearchToken[] subTokens = null;
+            if (subTokenList != null && subTokenList.Count >= 2)
+            {
+                subTokens = new PreparedSearchToken[subTokenList.Count];
+                for (int i = 0; i < subTokenList.Count; i++)
+                {
+                    string sub = subTokenList[i];
+                    string subNorm = ContextMenuRegistryHelper.NormalizeForSearch(sub);
+                    string subCompact = ContextMenuRegistryHelper.RemoveAllWhitespace(subNorm);
+                    subTokens[i] = new PreparedSearchToken(sub, subNorm, subCompact);
+                }
+            }
+
+            return new PreparedSearchTerm(primary, subTokens);
+        }
+    }
+
     public sealed class ContextMenuItemViewModel : BindableBase
     {
-        private readonly Func<ContextMenuItemViewModel, bool, System.Threading.Tasks.Task<bool>> _onToggle;
+        private readonly Func<ContextMenuItemViewModel, bool, Task<bool>> _onToggle;
         private readonly Action<ContextMenuItemViewModel> _onDelete;
         private readonly Action<ContextMenuItemViewModel, string> _onExport;
 
@@ -21,6 +72,16 @@ namespace EarTrumpet.UI.ViewModels
         private bool _iconLoaded;
         private ImageSource _icon;
         private bool _isUpdatingToggle;
+
+        private string _searchRawBlob;
+        private string _searchNormBlob;
+        private string _searchCompactBlob;
+
+        private ICommand _toggleExpandCommand;
+        private ICommand _deleteCommand;
+        private ICommand _openRegeditCommand;
+        private ICommand _openFileLocationCommand;
+        private ICommand _exportRegCommand;
 
         public ContextMenuEntry Entry { get; }
 
@@ -103,7 +164,8 @@ namespace EarTrumpet.UI.ViewModels
                     return _icon;
                 }
 
-                if (ContextMenuNative.TryGetCachedIcon(Entry.IconLocation, Entry.FilePath, Entry.FallbackExtension, out ImageSource cached))
+                ImageSource cached;
+                if (ContextMenuNative.TryGetCachedIcon(Entry.IconLocation, Entry.FilePath, Entry.FallbackExtension, out cached))
                 {
                     _iconLoaded = true;
                     _icon = cached;
@@ -113,22 +175,36 @@ namespace EarTrumpet.UI.ViewModels
                 if (!_iconLoaded)
                 {
                     _iconLoaded = true;
-                    Task.Run(() =>
-                    {
-                        ImageSource loaded = ContextMenuNative.LoadWpfIcon(Entry.IconLocation, Entry.FilePath, Entry.FallbackExtension);
-                        if (loaded != null)
-                        {
-                            _icon = loaded;
-                            var dispatcher = Application.Current?.Dispatcher;
-                            if (dispatcher != null && !dispatcher.HasShutdownStarted)
-                            {
-                                dispatcher.BeginInvoke(new Action(() => RaisePropertyChanged(nameof(Icon))));
-                            }
-                        }
-                    });
+                    LoadIconAsync();
                 }
 
                 return _icon;
+            }
+        }
+
+        private async void LoadIconAsync()
+        {
+            try
+            {
+                ImageSource loaded = await ContextMenuNative.LoadWpfIconAsync(
+                    Entry.IconLocation,
+                    Entry.FilePath,
+                    Entry.FallbackExtension).ConfigureAwait(false);
+                if (loaded != null)
+                {
+                    _icon = loaded;
+                    var dispatcher = Application.Current != null ? Application.Current.Dispatcher : null;
+                    if (dispatcher != null && !dispatcher.HasShutdownStarted)
+                    {
+                        var op = dispatcher.BeginInvoke(
+                            DispatcherPriority.Background,
+                            new Action(() => RaisePropertyChanged(nameof(Icon))));
+                        GC.KeepAlive(op);
+                    }
+                }
+            }
+            catch
+            {
             }
         }
 
@@ -159,15 +235,24 @@ namespace EarTrumpet.UI.ViewModels
             }
         }
 
-        public ICommand ToggleExpandCommand { get; }
-        public ICommand DeleteCommand { get; }
-        public ICommand OpenRegeditCommand { get; }
-        public ICommand OpenFileLocationCommand { get; }
-        public ICommand ExportRegCommand { get; }
+        public ICommand ToggleExpandCommand =>
+            _toggleExpandCommand ?? (_toggleExpandCommand = new RelayCommand(() => IsExpanded = !IsExpanded));
+
+        public ICommand DeleteCommand =>
+            _deleteCommand ?? (_deleteCommand = new RelayCommand(() => { if (!IsProtected && _onDelete != null) _onDelete(this); }));
+
+        public ICommand OpenRegeditCommand =>
+            _openRegeditCommand ?? (_openRegeditCommand = new RelayCommand(() => { if (IsRegistryEntry) ContextMenuNative.OpenInRegedit(Entry.FullRegistryPath); }));
+
+        public ICommand OpenFileLocationCommand =>
+            _openFileLocationCommand ?? (_openFileLocationCommand = new RelayCommand(() => { if (HasFilePath) ContextMenuNative.OpenFileLocation(Entry.FilePath); }));
+
+        public ICommand ExportRegCommand =>
+            _exportRegCommand ?? (_exportRegCommand = new RelayCommand(() => { if (IsRegistryEntry && Entry.Kind != ContextMenuEntryKind.Win11PackagedCom) ExecuteExportReg(); }));
 
         public ContextMenuItemViewModel(
             ContextMenuEntry entry,
-            Func<ContextMenuItemViewModel, bool, System.Threading.Tasks.Task<bool>> onToggle,
+            Func<ContextMenuItemViewModel, bool, Task<bool>> onToggle,
             Action<ContextMenuItemViewModel> onDelete,
             Action<ContextMenuItemViewModel, string> onExport)
         {
@@ -175,12 +260,119 @@ namespace EarTrumpet.UI.ViewModels
             _onToggle = onToggle;
             _onDelete = onDelete;
             _onExport = onExport;
+        }
 
-            ToggleExpandCommand = new RelayCommand(() => IsExpanded = !IsExpanded);
-            DeleteCommand = new RelayCommand(() => { if (!IsProtected) _onDelete?.Invoke(this); });
-            OpenRegeditCommand = new RelayCommand(() => { if (IsRegistryEntry) ContextMenuNative.OpenInRegedit(Entry.FullRegistryPath); });
-            OpenFileLocationCommand = new RelayCommand(() => { if (HasFilePath) ContextMenuNative.OpenFileLocation(Entry.FilePath); });
-            ExportRegCommand = new RelayCommand(() => { if (IsRegistryEntry && Entry.Kind != ContextMenuEntryKind.Win11PackagedCom) ExecuteExportReg(); });
+        internal void EnsureSearchIndex()
+        {
+            if (_searchRawBlob != null)
+            {
+                return;
+            }
+
+            var rawSb = new StringBuilder(192);
+            var normSb = new StringBuilder(192);
+            var compactSb = new StringBuilder(192);
+
+            AppendSearchField(rawSb, normSb, compactSb, DisplayName);
+            AppendSearchField(rawSb, normSb, compactSb, SoftwareGroupName);
+            AppendSearchField(rawSb, normSb, compactSb, SubTitle);
+            AppendSearchField(rawSb, normSb, compactSb, Entry.SearchKeywords);
+            AppendSearchField(rawSb, normSb, compactSb, FullLocationText);
+            AppendSearchField(rawSb, normSb, compactSb, FilePath);
+            AppendSearchField(rawSb, normSb, compactSb, ClsidText);
+
+            if (Entry.AssociatedTargets != null)
+            {
+                for (int i = 0; i < Entry.AssociatedTargets.Count; i++)
+                {
+                    AppendSearchField(rawSb, normSb, compactSb, Entry.AssociatedTargets[i]);
+                }
+            }
+
+            _searchRawBlob = rawSb.ToString();
+            _searchNormBlob = normSb.ToString();
+            _searchCompactBlob = compactSb.ToString();
+        }
+
+        private static void AppendSearchField(StringBuilder rawSb, StringBuilder normSb, StringBuilder compactSb, string value)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return;
+            }
+
+            if (rawSb.Length > 0)
+            {
+                rawSb.Append('\n');
+            }
+            rawSb.Append(value);
+
+            string norm = ContextMenuRegistryHelper.NormalizeForSearch(value);
+            if (!string.IsNullOrEmpty(norm))
+            {
+                if (normSb.Length > 0)
+                {
+                    normSb.Append('\n');
+                }
+                normSb.Append(norm);
+
+                string compact = ContextMenuRegistryHelper.RemoveAllWhitespace(norm);
+                if (!string.IsNullOrEmpty(compact))
+                {
+                    if (compactSb.Length > 0)
+                    {
+                        compactSb.Append('\n');
+                    }
+                    compactSb.Append(compact);
+                }
+            }
+        }
+
+        internal bool MatchesSearch(PreparedSearchTerm term)
+        {
+            EnsureSearchIndex();
+
+            if (MatchesToken(term.Primary))
+            {
+                return true;
+            }
+
+            if (term.SubTokens != null && term.SubTokens.Length >= 2)
+            {
+                for (int i = 0; i < term.SubTokens.Length; i++)
+                {
+                    if (!MatchesToken(term.SubTokens[i]))
+                    {
+                        return false;
+                    }
+                }
+                return true;
+            }
+
+            return false;
+        }
+
+        private bool MatchesToken(PreparedSearchToken token)
+        {
+            if (!string.IsNullOrEmpty(token.Raw) &&
+                _searchRawBlob.IndexOf(token.Raw, StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return true;
+            }
+
+            if (!string.IsNullOrEmpty(token.Normalized) &&
+                _searchNormBlob.IndexOf(token.Normalized, StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return true;
+            }
+
+            if (!string.IsNullOrEmpty(token.Compact) &&
+                _searchCompactBlob.IndexOf(token.Compact, StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return true;
+            }
+
+            return false;
         }
 
         private async void HandleToggleAsync(bool targetState)
@@ -195,6 +387,7 @@ namespace EarTrumpet.UI.ViewModels
                     return;
                 }
 
+                InvalidateSearchIndex();
                 RaisePropertyChanged(nameof(IsEnabled));
                 RaisePropertyChanged(nameof(FullLocationText));
             }
@@ -204,11 +397,19 @@ namespace EarTrumpet.UI.ViewModels
             }
         }
 
+        private void InvalidateSearchIndex()
+        {
+            _searchRawBlob = null;
+            _searchNormBlob = null;
+            _searchCompactBlob = null;
+        }
+
         public void SyncStateFromEntry()
         {
             _isUpdatingToggle = true;
             try
             {
+                InvalidateSearchIndex();
                 RaisePropertyChanged(nameof(IsEnabled));
                 RaisePropertyChanged(nameof(FullLocationText));
             }
@@ -228,9 +429,9 @@ namespace EarTrumpet.UI.ViewModels
                 DefaultExt = ".reg"
             };
 
-            if (dlg.ShowDialog() == true)
+            if (dlg.ShowDialog() == true && _onExport != null)
             {
-                _onExport?.Invoke(this, dlg.FileName);
+                _onExport(this, dlg.FileName);
             }
         }
 

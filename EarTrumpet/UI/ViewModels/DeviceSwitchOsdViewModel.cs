@@ -1,4 +1,5 @@
 using EarTrumpet.DataModel.Audio;
+using EarTrumpet.DataModel.Memory;
 using EarTrumpet.Extensions;
 using EarTrumpet.UI.Helpers;
 using System;
@@ -11,7 +12,8 @@ namespace EarTrumpet.UI.ViewModels
     public enum OsdMode
     {
         AudioDevice,
-        Brightness
+        Brightness,
+        MemoryClean
     }
 
     public class DeviceSwitchOsdViewModel : BindableBase
@@ -22,9 +24,32 @@ namespace EarTrumpet.UI.ViewModels
         private string _brightnessDisplayName;
         private int _brightnessPercent;
         private Action<int> _onBrightnessAdjust;
+        private string _memoryTitle;
+        private int _memoryPercent;
+        private bool _hasMemoryFreed;
+        private string _memoryFreedBadgeText = string.Empty;
+        private string _memoryUsageDetailText = string.Empty;
+        private string _memoryPercentSummaryText = string.Empty;
+        private string _memorySeverity = "Normal";
 
         public OsdMode Mode => _mode;
-        public string DisplayName => _mode == OsdMode.Brightness ? (_brightnessDisplayName ?? "") : (_device?.DisplayName ?? "");
+        public bool IsMemoryCleanMode => _mode == OsdMode.MemoryClean;
+        public bool IsStandardSliderMode => _mode != OsdMode.MemoryClean;
+        public bool IsSliderInteractive => _mode != OsdMode.MemoryClean;
+        public bool HasMemoryFreed => _hasMemoryFreed;
+        public string MemoryFreedBadgeText => _memoryFreedBadgeText;
+        public string MemoryUsageDetailText => _memoryUsageDetailText;
+        public string MemoryPercentSummaryText => _memoryPercentSummaryText;
+        public string MemorySeverity => _memorySeverity;
+        public string DisplayName
+        {
+            get
+            {
+                if (_mode == OsdMode.Brightness) return _brightnessDisplayName ?? "";
+                if (_mode == OsdMode.MemoryClean) return _memoryTitle ?? "";
+                return _device?.DisplayName ?? "";
+            }
+        }
         public bool IsMuted => _mode == OsdMode.AudioDevice && (_device?.IsMuted ?? false);
         public bool IsRecording => _mode == OsdMode.AudioDevice && _isRecording;
 
@@ -36,10 +61,19 @@ namespace EarTrumpet.UI.ViewModels
                 {
                     return _brightnessPercent;
                 }
+                if (_mode == OsdMode.MemoryClean)
+                {
+                    return _memoryPercent;
+                }
                 return _device != null ? _device.Volume.ToVolumeInt() : 0;
             }
             set
             {
+                if (_mode == OsdMode.MemoryClean)
+                {
+                    return;
+                }
+
                 var clamped = Math.Max(0, Math.Min(100, value));
                 if (_mode == OsdMode.Brightness)
                 {
@@ -63,7 +97,7 @@ namespace EarTrumpet.UI.ViewModels
             }
         }
 
-        public string ValueText => _mode == OsdMode.Brightness ? $"{Volume}%" : Volume.ToString();
+        public string ValueText => (_mode == OsdMode.Brightness || _mode == OsdMode.MemoryClean) ? $"{Volume}%" : Volume.ToString();
 
         public string IconType
         {
@@ -72,6 +106,10 @@ namespace EarTrumpet.UI.ViewModels
                 if (_mode == OsdMode.Brightness)
                 {
                     return "Brightness";
+                }
+                if (_mode == OsdMode.MemoryClean)
+                {
+                    return "Memory";
                 }
 
                 if (_isRecording)
@@ -149,6 +187,64 @@ namespace EarTrumpet.UI.ViewModels
             RaiseAllProperties();
         }
 
+        public void SetMemoryCleanResult(MemoryCleanResult result, int warnPercent, int dangerPercent)
+        {
+            if (_device != null)
+            {
+                _device.PropertyChanged -= OnDevicePropertyChanged;
+                _device = null;
+            }
+
+            ulong totalBytes = result != null ? result.TotalPhysicalBytes : 0;
+            ulong afterUsedBytes = result != null ? result.AfterPhysicalUsedBytes : 0;
+            ulong freedBytes = result != null ? result.FreedBytes : 0;
+            int afterPercent = result != null ? result.AfterPhysicalPercent : 0;
+            int beforePercent = result != null ? result.BeforePhysicalPercent : afterPercent;
+
+            if (totalBytes == 0)
+            {
+                var snap = MemoryNative.GetMemorySnapshot();
+                totalBytes = snap.Physical.TotalBytes;
+                afterUsedBytes = snap.Physical.UsedBytes;
+                afterPercent = snap.Physical.Percent;
+                if (beforePercent == 0)
+                {
+                    beforePercent = afterPercent;
+                }
+            }
+
+            _mode = OsdMode.MemoryClean;
+            _isRecording = false;
+            _onBrightnessAdjust = null;
+            _memoryTitle = "内存清理完成";
+            _memoryPercent = Math.Max(0, Math.Min(100, afterPercent));
+            _hasMemoryFreed = freedBytes > 0;
+            _memoryFreedBadgeText = _hasMemoryFreed
+                ? "↓ 已释放 " + MemoryFormatHelper.FormatBytes(freedBytes)
+                : "已处于较佳状态";
+            _memoryUsageDetailText = totalBytes > 0
+                ? string.Format("当前占用 {0} / {1}", MemoryFormatHelper.FormatBytes(afterUsedBytes), MemoryFormatHelper.FormatBytes(totalBytes))
+                : string.Format("当前占用 {0}%", _memoryPercent);
+            _memoryPercentSummaryText = beforePercent != _memoryPercent
+                ? string.Format("{0}% → {1}%", beforePercent, _memoryPercent)
+                : string.Format("{0}%", _memoryPercent);
+
+            if (_memoryPercent >= dangerPercent)
+            {
+                _memorySeverity = "Danger";
+            }
+            else if (_memoryPercent >= warnPercent)
+            {
+                _memorySeverity = "Warning";
+            }
+            else
+            {
+                _memorySeverity = "Normal";
+            }
+
+            RaiseAllProperties();
+        }
+
         public void IncrementVolume(int delta)
         {
             Volume += delta;
@@ -175,12 +271,20 @@ namespace EarTrumpet.UI.ViewModels
         private void RaiseAllProperties()
         {
             RaisePropertyChanged(nameof(Mode));
+            RaisePropertyChanged(nameof(IsMemoryCleanMode));
+            RaisePropertyChanged(nameof(IsStandardSliderMode));
+            RaisePropertyChanged(nameof(IsSliderInteractive));
             RaisePropertyChanged(nameof(DisplayName));
             RaisePropertyChanged(nameof(IsMuted));
             RaisePropertyChanged(nameof(IsRecording));
             RaisePropertyChanged(nameof(Volume));
             RaisePropertyChanged(nameof(ValueText));
             RaisePropertyChanged(nameof(IconType));
+            RaisePropertyChanged(nameof(HasMemoryFreed));
+            RaisePropertyChanged(nameof(MemoryFreedBadgeText));
+            RaisePropertyChanged(nameof(MemoryUsageDetailText));
+            RaisePropertyChanged(nameof(MemoryPercentSummaryText));
+            RaisePropertyChanged(nameof(MemorySeverity));
         }
     }
 }

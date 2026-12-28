@@ -182,6 +182,9 @@
     <Compile Include="DataModel\ContextMenu\ContextMenuService.cs" />
     <Compile Include="DataModel\ContextMenu\ContextMenuSoftwareAnalyzer.cs" />
     <Compile Include="DataModel\ContextMenu\CustomContextMenuService.cs" />
+    <Compile Include="DataModel\Memory\MemoryModels.cs" />
+    <Compile Include="DataModel\Memory\MemoryNative.cs" />
+    <Compile Include="DataModel\Memory\MemoryCleanerService.cs" />
     <Compile Include="DataModel\WindowsAudio\IAudioDeviceManagerWindowsAudio.cs" />
     <Compile Include="DataModel\Audio\IAudioDeviceSessionComparer.cs" />
     <Compile Include="DataModel\WindowsAudio\IAudioDeviceWindowsAudio.cs" />
@@ -271,6 +274,8 @@
     <Compile Include="UI\ViewModels\CustomContextMenuItemViewModel.cs" />
     <Compile Include="UI\ViewModels\ContextMenuSoftwareGroupViewModel.cs" />
     <Compile Include="UI\ViewModels\SettingsContextMenuPageViewModel.cs" />
+    <Compile Include="UI\ViewModels\SettingsMemoryPageViewModel.cs" />
+    <Compile Include="UI\ViewModels\MemoryWidgetViewModel.cs" />
     <Compile Include="UI\ViewModels\EarTrumpetShortcutsPageViewModel.cs" />
     <Compile Include="Extensibility\IEarTrumpetAddonAppContent.cs" />
     <Compile Include="Extensibility\IEarTrumpetAddonDeviceContent.cs" />
@@ -491,6 +496,14 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="UI\Views\SettingsMemoryPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="UI\Views\MemoryWidgetWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Compile Include="UI\Views\SettingsGeneralPage.xaml.cs">
       <DependentUpon>SettingsGeneralPage.xaml</DependentUpon>
     </Compile>
@@ -511,6 +524,12 @@
     </Compile>
     <Compile Include="UI\Views\SettingsContextMenuPage.xaml.cs">
       <DependentUpon>SettingsContextMenuPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="UI\Views\SettingsMemoryPage.xaml.cs">
+      <DependentUpon>SettingsMemoryPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="UI\Views\MemoryWidgetWindow.xaml.cs">
+      <DependentUpon>MemoryWidgetWindow.xaml</DependentUpon>
     </Compile>
     <Page Include="UI\Views\SettingsWindow.xaml">
       <SubType>Designer</SubType>

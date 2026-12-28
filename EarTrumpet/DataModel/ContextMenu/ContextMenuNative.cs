@@ -1,11 +1,13 @@
 using Microsoft.Win32;
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -313,6 +315,20 @@ namespace EarTrumpet.DataModel.ContextMenu
 
         private static readonly ConcurrentDictionary<string, ImageSource> s_iconCache =
             new ConcurrentDictionary<string, ImageSource>(StringComparer.OrdinalIgnoreCase);
+        private static readonly SemaphoreSlim s_iconLoadSemaphore = new SemaphoreSlim(4, 4);
+
+        [ThreadStatic]
+        private static Dictionary<string, bool> t_scanFileExistsCache;
+
+        internal static void BeginScanCache()
+        {
+            t_scanFileExistsCache = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        internal static void EndScanCache()
+        {
+            t_scanFileExistsCache = null;
+        }
 
         private static string BuildIconCacheKey(string iconLocation, string fallbackFilePath, string fallbackExtension)
         {
@@ -323,6 +339,25 @@ namespace EarTrumpet.DataModel.ContextMenu
         {
             string key = BuildIconCacheKey(iconLocation, fallbackFilePath, fallbackExtension);
             return s_iconCache.TryGetValue(key, out icon);
+        }
+
+        public static async Task<ImageSource> LoadWpfIconAsync(string iconLocation, string fallbackFilePath, string fallbackExtension)
+        {
+            ImageSource cached;
+            if (TryGetCachedIcon(iconLocation, fallbackFilePath, fallbackExtension, out cached))
+            {
+                return cached;
+            }
+
+            await s_iconLoadSemaphore.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                return await Task.Run(() => LoadWpfIcon(iconLocation, fallbackFilePath, fallbackExtension)).ConfigureAwait(false);
+            }
+            finally
+            {
+                s_iconLoadSemaphore.Release();
+            }
         }
 
         public static ImageSource LoadWpfIcon(string iconLocation, string fallbackFilePath, string fallbackExtension)
@@ -506,6 +541,24 @@ namespace EarTrumpet.DataModel.ContextMenu
                 return false;
             }
 
+            string cacheKey = rawPath.Trim();
+            Dictionary<string, bool> scanCache = t_scanFileExistsCache;
+            bool cachedExists;
+            if (scanCache != null && scanCache.TryGetValue(cacheKey, out cachedExists))
+            {
+                return cachedExists;
+            }
+
+            bool exists = FileOrCommandExistsCore(rawPath);
+            if (scanCache != null)
+            {
+                scanCache[cacheKey] = exists;
+            }
+            return exists;
+        }
+
+        private static bool FileOrCommandExistsCore(string rawPath)
+        {
             string expanded = Environment.ExpandEnvironmentVariables(rawPath.Trim().Trim('"'));
             if (string.IsNullOrWhiteSpace(expanded))
             {

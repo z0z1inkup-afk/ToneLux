@@ -1992,22 +1992,54 @@
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:HotkeyViewModel}">
                 <StackPanel Orientation="Vertical">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBox GotKeyboardFocus="{Event:Binding OnGotFocus}"
+                    <Grid x:Name="RecorderHost"
+                          Width="208"
+                          HorizontalAlignment="Right"
+                          Background="Transparent">
+                        <TextBox Width="208"
+                                 MinWidth="208"
+                                 Height="32"
+                                 Padding="10,0,26,0"
+                                 HorizontalContentAlignment="Center"
+                                 FontSize="12.5"
+                                 FontWeight="Medium"
+                                 Cursor="Hand"
+                                 GotKeyboardFocus="{Event:Binding OnGotFocus}"
                                  InputMethod.IsInputMethodEnabled="False"
                                  IsReadOnly="True"
                                  LostKeyboardFocus="{Event:Binding OnLostFocus}"
                                  PreviewKeyDown="{Event:Binding OnPreviewKeyDown}"
                                  Text="{Binding HotkeyText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                 ToolTip="点击后按下组合键设置，按 Backspace / Esc 或点击右侧按钮清除" />
-                        <Button Grid.Column="1"
-                                Width="28"
-                                Height="28"
-                                Margin="6,0,0,0"
+                                 Theme:Brush.CaretBrush="Transparent"
+                                 ToolTip="点击后按下组合键设置，按 Backspace 或 Esc 清除" />
+
+                        <TextBlock HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0"
+                                   FontSize="12"
+                                   IsHitTestVisible="False"
+                                   Text="{Binding PlaceholderText}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Setter Property="Theme:Brush.Foreground" Value="Light=#FF8A8A8A, Dark=#FF8A8A8A, HighContrast=GrayText" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasHotkey}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsRecording}" Value="True">
+                                            <Setter Property="Theme:Brush.Foreground" Value="SystemAccent" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
+                        <Button HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Width="22"
+                                Height="22"
+                                Margin="0,0,5,0"
                                 Command="{Binding ClearCommand}"
                                 Focusable="False"
                                 ToolTip="清除快捷键">
@@ -2015,8 +2047,9 @@
                                 <Style TargetType="Button">
                                     <Setter Property="OverridesDefaultStyle" Value="True" />
                                     <Setter Property="Cursor" Value="Hand" />
-                                    <Setter Property="Theme:Brush.Background" Value="Light=#12000000, Dark=#18FFFFFF, HighContrast=Window" />
-                                    <Setter Property="Theme:Brush.Foreground" Value="Text" />
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Setter Property="Theme:Brush.Background" Value="Transparent" />
+                                    <Setter Property="Theme:Brush.Foreground" Value="Light=#FF666666, Dark=#FFAAAAAA, HighContrast=WindowText" />
                                     <Setter Property="Template">
                                         <Setter.Value>
                                             <ControlTemplate TargetType="Button">
@@ -2028,32 +2061,43 @@
                                                 </Border>
                                                 <ControlTemplate.Triggers>
                                                     <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="Bd" Property="Theme:Brush.Background" Value="Light=#22000000, Dark=#2AFFFFFF, HighContrast=Highlight" />
-                                                    </Trigger>
-                                                    <Trigger Property="IsPressed" Value="True">
-                                                        <Setter TargetName="Bd" Property="Theme:Brush.Background" Value="Light=#32000000, Dark=#38FFFFFF, HighContrast=Highlight" />
+                                                        <Setter TargetName="Bd" Property="Theme:Brush.Background" Value="Light=#18000000, Dark=#22FFFFFF, HighContrast=Highlight" />
                                                     </Trigger>
                                                 </ControlTemplate.Triggers>
                                             </ControlTemplate>
                                         </Setter.Value>
                                     </Setter>
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding HasHotkey}" Value="False">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                        </DataTrigger>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding HasHotkey}" Value="True" />
+                                                <Condition Binding="{Binding IsMouseOver, ElementName=RecorderHost}" Value="True" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </MultiDataTrigger>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding HasHotkey}" Value="True" />
+                                                <Condition Binding="{Binding IsRecording}" Value="True" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </MultiDataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </Button.Style>
                             <TextBlock FontFamily="Segoe MDL2 Assets"
-                                       FontSize="10"
+                                       FontSize="9.5"
                                        Text="&#xE711;"
                                        Theme:Brush.Foreground="{Binding (Theme:Brush.Foreground), RelativeSource={RelativeSource AncestorType=Button}}" />
                         </Button>
                     </Grid>
-                    <TextBlock Margin="0,4,0,0"
-                               FontSize="11.5"
+                    <TextBlock Width="208"
+                               HorizontalAlignment="Right"
+                               Margin="0,4,0,0"
+                               FontSize="11"
                                Foreground="#FFE05252"
                                Text="{Binding RegistrationError}"
+                               TextAlignment="Right"
                                TextWrapping="Wrap">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
