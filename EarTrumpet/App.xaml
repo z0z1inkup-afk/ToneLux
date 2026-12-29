@@ -1993,11 +1993,11 @@
             <DataTemplate DataType="{x:Type vm:HotkeyViewModel}">
                 <StackPanel Orientation="Vertical">
                     <Grid x:Name="RecorderHost"
-                          Width="208"
+                          Width="180"
                           HorizontalAlignment="Right"
                           Background="Transparent">
-                        <TextBox Width="208"
-                                 MinWidth="208"
+                        <TextBox Width="180"
+                                 MinWidth="180"
                                  Height="32"
                                  Padding="10,0,26,0"
                                  HorizontalContentAlignment="Center"

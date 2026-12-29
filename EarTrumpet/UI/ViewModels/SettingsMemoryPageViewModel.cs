@@ -542,18 +542,6 @@ namespace EarTrumpet.UI.ViewModels
             }
         }
 
-        public bool ConfirmBeforeManualClean
-        {
-            get => _settings.MemoryCleaner.ConfirmBeforeManualClean;
-            set
-            {
-                var cfg = _settings.MemoryCleaner.Clone();
-                cfg.ConfirmBeforeManualClean = value;
-                _settings.MemoryCleaner = cfg;
-                RaisePropertyChanged(nameof(ConfirmBeforeManualClean));
-            }
-        }
-
         public bool ShowOsdAfterClean
         {
             get => _settings.MemoryCleaner.ShowOsdAfterClean;
@@ -570,6 +558,8 @@ namespace EarTrumpet.UI.ViewModels
         public ICommand ResetDefaultAreasCommand { get; }
         public ICommand EnableSilentTaskCommand { get; }
         public ICommand ResetWidgetPositionCommand { get; }
+        public HotkeyViewModel MemoryCleanHotkey { get; }
+        public HotkeyViewModel MemoryWidgetHotkey { get; }
 
         public SettingsMemoryPageViewModel(
             MemoryCleanerService service,
@@ -587,6 +577,8 @@ namespace EarTrumpet.UI.ViewModels
             ResetDefaultAreasCommand = new RelayCommand(ResetDefaultAreas);
             EnableSilentTaskCommand = new RelayCommand(() => HandleSilentTaskToggleAsync(true));
             ResetWidgetPositionCommand = new RelayCommand(ResetWidgetPosition);
+            MemoryCleanHotkey = new HotkeyViewModel(settings.MemoryCleanHotkey, h => settings.MemoryCleanHotkey = h);
+            MemoryWidgetHotkey = new HotkeyViewModel(settings.MemoryWidgetHotkey, h => settings.MemoryWidgetHotkey = h);
 
             _refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
             _refreshTimer.Tick += (_, __) => UpdateMemorySnapshot();
@@ -608,6 +600,8 @@ namespace EarTrumpet.UI.ViewModels
         public override bool NavigatingFrom(NavigationCookie cookie)
         {
             _refreshTimer.Stop();
+            MemoryCleanHotkey.CommitPendingChanges();
+            MemoryWidgetHotkey.CommitPendingChanges();
             return base.NavigatingFrom(cookie);
         }
 
@@ -728,18 +722,6 @@ namespace EarTrumpet.UI.ViewModels
             if (areas == MemoryCleanAreas.None)
             {
                 StatusMessage = "请至少选择一个要清理的内存区域。";
-                return;
-            }
-
-            if (_settings.MemoryCleaner.ConfirmBeforeManualClean && _showConfirmDialog != null)
-            {
-                string summary = MemoryFormatHelper.DescribeAreas(areas, "\n• ");
-                _showConfirmDialog.Invoke(
-                    "确认清理系统内存？",
-                    "即将清理以下内存区域：\n• " + summary,
-                    "立即清理",
-                    "取消",
-                    () => { var _ = ExecuteCleanNowAsync(); });
                 return;
             }
 
@@ -871,6 +853,8 @@ namespace EarTrumpet.UI.ViewModels
                 return;
             }
             _disposed = true;
+            MemoryCleanHotkey.CommitPendingChanges();
+            MemoryWidgetHotkey.CommitPendingChanges();
             _refreshTimer.Stop();
             _service.CleanCompleted -= OnCleanCompleted;
             _settings.MemoryWidgetSettingsChanged -= OnMemoryWidgetSettingsChanged;

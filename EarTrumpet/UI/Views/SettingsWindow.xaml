@@ -39,9 +39,6 @@
             <DataTemplate DataType="{x:Type vm:SettingsOsdPageViewModel}">
                 <views:SettingsOsdPage />
             </DataTemplate>
-            <DataTemplate DataType="{x:Type vm:EarTrumpetShortcutsPageViewModel}">
-                <views:SettingsShortcutsPage />
-            </DataTemplate>
             <DataTemplate DataType="{x:Type vm:SettingsAboutSystemPageViewModel}">
                 <views:SettingsAboutSystemPage />
             </DataTemplate>
@@ -53,6 +50,9 @@
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:SettingsMemoryPageViewModel}">
                 <views:SettingsMemoryPage />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:SettingsTrayHidePageViewModel}">
+                <views:SettingsTrayHidePage />
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:AddonAboutPageViewModel}">
                 <StackPanel Orientation="Vertical">
@@ -134,7 +134,7 @@
 
                         <!-- 页面大标题 -->
                         <TextBlock Grid.Row="0"
-                                   Margin="28,14,28,16"
+                                   Margin="24,16,24,16"
                                    FontSize="24"
                                    FontWeight="SemiBold"
                                    Text="{Binding SelectedPage.Title}"
@@ -145,9 +145,8 @@
                                       b:ScrollViewerEx.ScrollToTopOnChanged="{Binding SelectedPage}"
                                       HorizontalScrollBarVisibility="Disabled"
                                       VerticalScrollBarVisibility="Auto">
-                            <ContentControl MaxWidth="780"
-                                            Margin="28,0,28,28"
-                                            HorizontalAlignment="Left"
+                            <ContentControl Margin="24,0,24,24"
+                                            HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Stretch"
                                             Content="{Binding SelectedPage}"
                                             FocusVisualStyle="{x:Null}"

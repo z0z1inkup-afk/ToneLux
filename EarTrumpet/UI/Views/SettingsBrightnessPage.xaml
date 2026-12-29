@@ -10,8 +10,7 @@
         </ResourceDictionary>
     </UserControl.Resources>
     <StackPanel Orientation="Vertical">
-        <TextBlock Margin="2,0,0,8"
-                   Style="{StaticResource SettingsSectionHeaderStyle}"
+        <TextBlock Style="{StaticResource SettingsFirstSectionHeaderStyle}"
                    Text="显示与联动" />
 
         <Border Style="{StaticResource SettingsCardBorderStyle}">
@@ -58,16 +57,48 @@
                         <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="每次触发快捷键或滚动滚轮时的增减幅度" />
                     </StackPanel>
                     <ComboBox Grid.Column="1"
-                              Width="140"
+                              Width="180"
                               DisplayMemberPath="Label"
                               ItemsSource="{Binding BrightnessStepOptions}"
                               SelectedValue="{Binding SelectedBrightnessStep, Mode=TwoWay}"
                               SelectedValuePath="Value" />
                 </Grid>
+
+                <Border Style="{StaticResource SettingsCardDividerStyle}" />
+
+                <Grid MinHeight="36">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center"
+                               Style="{StaticResource SettingsCardTitleStyle}"
+                               Text="增加显示器亮度" />
+                    <ContentControl Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Content="{Binding BrightnessUpHotkey}"
+                                    IsTabStop="False" />
+                </Grid>
+
+                <Border Style="{StaticResource SettingsCardDividerStyle}" />
+
+                <Grid MinHeight="36">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center"
+                               Style="{StaticResource SettingsCardTitleStyle}"
+                               Text="降低显示器亮度" />
+                    <ContentControl Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Content="{Binding BrightnessDownHotkey}"
+                                    IsTabStop="False" />
+                </Grid>
             </StackPanel>
         </Border>
 
-        <Grid Margin="2,18,0,8">
+        <Grid Margin="0,24,0,8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />

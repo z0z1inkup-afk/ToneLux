@@ -27,6 +27,7 @@ namespace EarTrumpet.UI.Helpers
         public event EventHandler<SecondaryInvokeArgs> SecondaryInvoke;
         public event EventHandler<InputType> TertiaryInvoke;
         public event EventHandler<int> Scrolled;
+        public event EventHandler TaskbarCreated;
 
         public IShellNotifyIconSource IconSource { get; private set; }
         public bool IsMouseOver { get; private set; }
@@ -163,6 +164,10 @@ namespace EarTrumpet.UI.Helpers
                     (msg.Msg == User32.WM_SETTINGCHANGE && (int)msg.WParam == User32.SPI_SETWORKAREA))
             {
                 ScheduleDelayedIconInvalidation();
+                if (msg.Msg == Shell32.WM_TASKBARCREATED)
+                {
+                    TaskbarCreated?.Invoke(this, EventArgs.Empty);
+                }
             }
             else if (msg.Msg == User32.WM_INPUT)
             {

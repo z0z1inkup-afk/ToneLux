@@ -106,6 +106,8 @@ namespace EarTrumpet.UI.ViewModels
         public ObservableCollection<DetectedMonitorStatusItem> DetectedMonitors { get; } = new ObservableCollection<DetectedMonitorStatusItem>();
         public List<OsdOption<int>> BrightnessStepOptions { get; }
         public ICommand RefreshMonitorsCommand { get; }
+        public HotkeyViewModel BrightnessUpHotkey { get; }
+        public HotkeyViewModel BrightnessDownHotkey { get; }
 
         public bool HasMonitors => DetectedMonitors.Count > 0;
         public bool HasNoMonitors => DetectedMonitors.Count == 0;
@@ -183,6 +185,8 @@ namespace EarTrumpet.UI.ViewModels
             };
 
             RefreshMonitorsCommand = new RelayCommand(ExecuteRefreshMonitors);
+            BrightnessUpHotkey = new HotkeyViewModel(settings.BrightnessUpHotkey, h => settings.BrightnessUpHotkey = h);
+            BrightnessDownHotkey = new HotkeyViewModel(settings.BrightnessDownHotkey, h => settings.BrightnessDownHotkey = h);
 
             if (_brightnessManager != null)
             {
@@ -255,10 +259,20 @@ namespace EarTrumpet.UI.ViewModels
             }
         }
 
+        public override bool NavigatingFrom(NavigationCookie cookie)
+        {
+            BrightnessUpHotkey.CommitPendingChanges();
+            BrightnessDownHotkey.CommitPendingChanges();
+            return base.NavigatingFrom(cookie);
+        }
+
         public void Dispose()
         {
             if (_disposed) return;
             _disposed = true;
+
+            BrightnessUpHotkey.CommitPendingChanges();
+            BrightnessDownHotkey.CommitPendingChanges();
 
             if (_brightnessManager != null)
             {

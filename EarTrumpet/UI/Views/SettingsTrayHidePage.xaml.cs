@@ -2,9 +2,9 @@ using System.Windows.Controls;
 
 namespace EarTrumpet.UI.Views
 {
-    public partial class SettingsShortcutsPage : UserControl
+    public partial class SettingsTrayHidePage : UserControl
     {
-        public SettingsShortcutsPage()
+        public SettingsTrayHidePage()
         {
             InitializeComponent();
         }

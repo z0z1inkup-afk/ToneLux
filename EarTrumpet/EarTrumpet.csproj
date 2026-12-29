@@ -185,6 +185,14 @@
     <Compile Include="DataModel\Memory\MemoryModels.cs" />
     <Compile Include="DataModel\Memory\MemoryNative.cs" />
     <Compile Include="DataModel\Memory\MemoryCleanerService.cs" />
+    <Compile Include="DataModel\TrayHide\TrayHideModels.cs" />
+    <Compile Include="DataModel\TrayHide\TrayNativeMethods.cs" />
+    <Compile Include="DataModel\TrayHide\TrayRuntimeStateStore.cs" />
+    <Compile Include="DataModel\TrayHide\TrayWindowRestoreHelper.cs" />
+    <Compile Include="DataModel\TrayHide\Win10TrayEnumerator.cs" />
+    <Compile Include="DataModel\TrayHide\Win11TrayEnumerator.cs" />
+    <Compile Include="DataModel\TrayHide\SystemTrayManager.cs" />
+    <Compile Include="DataModel\TrayHide\TrayIconActionService.cs" />
     <Compile Include="DataModel\WindowsAudio\IAudioDeviceManagerWindowsAudio.cs" />
     <Compile Include="DataModel\Audio\IAudioDeviceSessionComparer.cs" />
     <Compile Include="DataModel\WindowsAudio\IAudioDeviceWindowsAudio.cs" />
@@ -275,8 +283,8 @@
     <Compile Include="UI\ViewModels\ContextMenuSoftwareGroupViewModel.cs" />
     <Compile Include="UI\ViewModels\SettingsContextMenuPageViewModel.cs" />
     <Compile Include="UI\ViewModels\SettingsMemoryPageViewModel.cs" />
+    <Compile Include="UI\ViewModels\SettingsTrayHidePageViewModel.cs" />
     <Compile Include="UI\ViewModels\MemoryWidgetViewModel.cs" />
-    <Compile Include="UI\ViewModels\EarTrumpetShortcutsPageViewModel.cs" />
     <Compile Include="Extensibility\IEarTrumpetAddonAppContent.cs" />
     <Compile Include="Extensibility\IEarTrumpetAddonDeviceContent.cs" />
     <Compile Include="Extensibility\IEarTrumpetAddonEvents.cs" />
@@ -480,10 +488,6 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
-    <Page Include="UI\Views\SettingsShortcutsPage.xaml">
-      <SubType>Designer</SubType>
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
     <Page Include="UI\Views\SettingsAboutSystemPage.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -500,6 +504,14 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="UI\Views\SettingsTrayHidePage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="UI\Views\SecondaryTrayWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="UI\Views\MemoryWidgetWindow.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -513,9 +525,6 @@
     <Compile Include="UI\Views\SettingsOsdPage.xaml.cs">
       <DependentUpon>SettingsOsdPage.xaml</DependentUpon>
     </Compile>
-    <Compile Include="UI\Views\SettingsShortcutsPage.xaml.cs">
-      <DependentUpon>SettingsShortcutsPage.xaml</DependentUpon>
-    </Compile>
     <Compile Include="UI\Views\SettingsAboutSystemPage.xaml.cs">
       <DependentUpon>SettingsAboutSystemPage.xaml</DependentUpon>
     </Compile>
@@ -527,6 +536,12 @@
     </Compile>
     <Compile Include="UI\Views\SettingsMemoryPage.xaml.cs">
       <DependentUpon>SettingsMemoryPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="UI\Views\SettingsTrayHidePage.xaml.cs">
+      <DependentUpon>SettingsTrayHidePage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="UI\Views\SecondaryTrayWindow.xaml.cs">
+      <DependentUpon>SecondaryTrayWindow.xaml</DependentUpon>
     </Compile>
     <Compile Include="UI\Views\MemoryWidgetWindow.xaml.cs">
       <DependentUpon>MemoryWidgetWindow.xaml</DependentUpon>

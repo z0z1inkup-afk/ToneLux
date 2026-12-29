@@ -9,8 +9,7 @@
         </ResourceDictionary>
     </UserControl.Resources>
     <StackPanel Orientation="Vertical">
-        <TextBlock Margin="2,0,0,8"
-                   Style="{StaticResource SettingsSectionHeaderStyle}"
+        <TextBlock Style="{StaticResource SettingsFirstSectionHeaderStyle}"
                    Text="显示与行为" />
 
         <Border Style="{StaticResource SettingsCardBorderStyle}">

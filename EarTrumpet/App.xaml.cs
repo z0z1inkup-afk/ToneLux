@@ -4,6 +4,7 @@ using EarTrumpet.DataModel.ContextMenu;
 using EarTrumpet.DataModel.Media;
 using EarTrumpet.DataModel.Memory;
 using EarTrumpet.DataModel.Taskbar;
+using EarTrumpet.DataModel.TrayHide;
 using EarTrumpet.DataModel.WindowsAudio;
 using EarTrumpet.Diagnosis;
 using EarTrumpet.Extensibility;
@@ -55,11 +56,20 @@ namespace EarTrumpet
         private MemoryCleanerService _memoryCleanerService;
         private MemoryWidgetViewModel _memoryWidgetViewModel;
         private MemoryWidgetWindow _memoryWidgetWindow;
+        private SystemTrayManager _systemTrayManager;
+        private TrayIconActionService _trayIconActionService;
+        private SecondaryTrayWindow _secondaryTrayWindow;
 
         public static AppSettings Settings { get; private set; }
 
         private void OnAppStartup(object sender, StartupEventArgs e)
         {
+            // 看门狗模式必须在单实例 Mutex 之前处理
+            if (TrayWindowRestoreHelper.TryHandleWatchdogCli(e.Args, out int watchdogExitCode))
+            {
+                Shutdown(watchdogExitCode);
+                return;
+            }
             if (ContextMenuService.TryHandleElevatedCli(e.Args, out int cliExitCode))
             {
                 Shutdown(cliExitCode);
@@ -173,12 +183,7 @@ namespace EarTrumpet
             };
 
             Settings.FlyoutHotkeyTyped += () => _flyoutViewModel.OpenFlyout(InputType.Keyboard);
-            Settings.MixerHotkeyTyped += () => _mixerWindow.OpenOrClose();
-            Settings.SettingsHotkeyTyped += () => _settingsWindow.OpenOrBringToFront();
-            Settings.AbsoluteVolumeUpHotkeyTyped += AbsoluteVolumeIncrement;
-            Settings.AbsoluteVolumeDownHotkeyTyped += AbsoluteVolumeDecrement;
             Settings.SwitchPlaybackDeviceHotkeyTyped += () => CycleDefaultDevice(_playbackDeviceManager, isRecording: false);
-            Settings.SwitchRecordingDeviceHotkeyTyped += () => CycleDefaultDevice(_recordingDeviceManager, isRecording: true);
             Settings.BrightnessUpHotkeyTyped += () => AdjustBrightnessByHotkey(Settings.BrightnessStep);
             Settings.BrightnessDownHotkeyTyped += () => AdjustBrightnessByHotkey(-Settings.BrightnessStep);
             Settings.RegisterHotkeys();
@@ -207,6 +212,34 @@ namespace EarTrumpet
                 _memoryWidgetViewModel?.Dispose();
             };
             _memoryWidgetWindow.ApplySettingsAndSyncVisibility();
+
+            // 托盘图标隐藏：启动残留自愈 + 核心引擎 + 二级收纳面板 + 任务栏重建自愈
+            TrayWindowRestoreHelper.TryRecoverStaleSnapshotOnStartup();
+            _systemTrayManager = new SystemTrayManager(Dispatcher, () => Settings.TrayHide);
+            _trayIconActionService = new TrayIconActionService(
+                Dispatcher,
+                RemoveProcessFromTrayHide,
+                () => IsShuttingDown);
+            _secondaryTrayWindow = new SecondaryTrayWindow(
+                _systemTrayManager,
+                _trayIconActionService,
+                () => Settings.TrayHide,
+                OpenSettingsPage<SettingsTrayHidePageViewModel>);
+            _trayIcon.TaskbarCreated += (_, __) => SystemTrayManager.NotifyTaskbarCreated();
+            Settings.TrayHideSettingsChanged += () => _systemTrayManager?.Reconcile();
+            Settings.SecondaryTrayHotkeyTyped += () => _secondaryTrayWindow?.ToggleOrShow();
+            Settings.TrayTempReleaseHotkeyTyped += () => _systemTrayManager?.ToggleTemporaryReleaseAll();
+            Action shutdownTrayHide = () =>
+            {
+                _secondaryTrayWindow?.ShutdownFlyout();
+                _trayIconActionService?.Dispose();
+                _systemTrayManager?.RestoreAllHiddenTrayIconsSync();
+                _systemTrayManager?.Dispose();
+            };
+            Exit += (_, __) => shutdownTrayHide();
+            SessionEnding += (_, __) => shutdownTrayHide();
+            _systemTrayManager.Reconcile();
+            SystemTrayManager.TriggerBackgroundIconCacheWarmup();
 
             _trayIcon.PrimaryInvoke += (_, type) => _flyoutViewModel.OpenFlyout(type);
             _trayIcon.SecondaryInvoke += (_, args) => _trayIcon.ShowContextMenu(GetTrayContextMenuItems(), args.Point);
@@ -278,6 +311,17 @@ namespace EarTrumpet
 
             // Stop execution because callbacks to the UI thread will likely cause another cascading font error.
             new AutoResetEvent(false).WaitOne();
+        }
+
+        private void RemoveProcessFromTrayHide(string processName)
+        {
+            string clean = TrayHideSettings.CleanProcessName(processName);
+            if (clean.Length == 0) return;
+
+            var updated = Settings.TrayHide.Clone();
+            updated.ProcessNames.RemoveAll(n => string.Equals(n, clean, StringComparison.OrdinalIgnoreCase));
+            Settings.TrayHide = updated;
+            _systemTrayManager?.RestoreForProcess(0, clean, false);
         }
 
         private void OpenSettingsPage<TPage>() where TPage : SettingsPageViewModel
@@ -487,6 +531,64 @@ namespace EarTrumpet
                 IconGlyph = "\xE950",
                 Children = memChildren
             });
+            var trayHideCfg = Settings.TrayHide;
+            bool thEnabled = trayHideCfg.Enabled;
+            bool thTempReleasedAll = SystemTrayManager.IsTemporaryReleaseAllActive;
+            int thHiddenCount = SystemTrayManager.HiddenProcessCount;
+            var trayHideChildren = new List<ContextMenuItem>
+            {
+                new ContextMenuItem
+                {
+                    DisplayName = "打开二级托盘收纳面板",
+                    IconGlyph = "\xED1A",
+                    Command = new RelayCommand(() => _secondaryTrayWindow?.ToggleOrShow())
+                },
+                new ContextMenuItem
+                {
+                    DisplayName = "启用托盘图标隐藏",
+                    IsChecked = thEnabled,
+                    Command = new RelayCommand(() =>
+                    {
+                        var updated = Settings.TrayHide.Clone();
+                        updated.Enabled = !updated.Enabled;
+                        Settings.TrayHide = updated;
+                    })
+                },
+                new ContextMenuItem
+                {
+                    DisplayName = thTempReleasedAll ? "立即收回全部图标" : "临时放出全部图标",
+                    IconGlyph = "\xE7B3",
+                    IsEnabled = thTempReleasedAll || SystemTrayManager.HiddenIconCount > 0,
+                    Command = new RelayCommand(() => _systemTrayManager?.ToggleTemporaryReleaseAll())
+                },
+                new ContextMenuItem
+                {
+                    DisplayName = "还原全部隐藏图标",
+                    IconGlyph = "\xE72C",
+                    IsEnabled = SystemTrayManager.HiddenIconCount > 0 || (trayHideCfg.ProcessNames != null && trayHideCfg.ProcessNames.Count > 0),
+                    Command = new RelayCommand(() =>
+                    {
+                        var updated = Settings.TrayHide.Clone();
+                        updated.ProcessNames.Clear();
+                        Settings.TrayHide = updated;
+                        _systemTrayManager?.RestoreAll();
+                    })
+                },
+                new ContextMenuSeparator(),
+                new ContextMenuItem
+                {
+                    DisplayName = "托盘图标隐藏设置",
+                    IconGlyph = "\xE713",
+                    Command = new RelayCommand(OpenSettingsPage<SettingsTrayHidePageViewModel>)
+                }
+            };
+
+            ret.Add(new ContextMenuItem
+            {
+                DisplayName = thHiddenCount > 0 ? $"托盘图标隐藏 ({thHiddenCount})" : "托盘图标隐藏",
+                IconGlyph = "\xED1A",
+                Children = trayHideChildren
+            });
             ret.Add(new ContextMenuItem
             {
                 DisplayName = "显示器亮度设置",
@@ -532,7 +634,7 @@ namespace EarTrumpet
             SettingsViewModel viewModel = null;
             var pages = new List<SettingsPageViewModel>
             {
-                new SettingsGeneralPageViewModel(Settings),
+                new SettingsGeneralPageViewModel(Settings, _playbackDeviceManager),
                 new SettingsBrightnessPageViewModel(_brightnessManager, Settings),
                 new SettingsOsdPageViewModel(
                     Settings,
@@ -571,7 +673,11 @@ namespace EarTrumpet
                     (title, desc, btn1, btn2, onConfirm) =>
                     {
                         viewModel?.ShowDialog(title, desc, btn1, btn2, onConfirm, null);
-                    })
+                    }),
+                new SettingsTrayHidePageViewModel(
+                    _systemTrayManager,
+                    Settings,
+                    () => _secondaryTrayWindow?.ToggleOrShow())
             };
 
             if (AddonManager.Host.SettingsItems != null)
@@ -586,8 +692,7 @@ namespace EarTrumpet
                 }
             }
 
-            // 固定「快捷键」在倒数第二，「关于与系统」在末尾
-            pages.Add(new EarTrumpetShortcutsPageViewModel(Settings, _playbackDeviceManager, _recordingDeviceManager));
+            // 固定「关于与系统」在末尾
             pages.Add(new SettingsAboutSystemPageViewModel(() => _errorReporter.DisplayDiagnosticData(), Settings));
 
             viewModel = new SettingsViewModel("ToneLux 设置", pages);
@@ -619,43 +724,6 @@ namespace EarTrumpet
             {
                 _deviceSwitchOsd?.ShowForMemoryClean(result);
             }));
-        }
-
-        private void AbsoluteVolumeIncrement()
-        {
-            foreach (var device in CollectionViewModel.AllDevices.Where(d => !d.IsMuted || d.IsAbsMuted))
-            {
-                // in any case this device is not abs muted anymore
-                device.IsAbsMuted = false;
-                device.IncrementVolume(2);
-            }
-
-            if (Settings.ShowOsdOnVolumeAdjust && _flyoutViewModel.State == FlyoutViewState.Hidden && _playbackDeviceManager?.Default != null)
-            {
-                _deviceSwitchOsd?.ShowForDevice(_playbackDeviceManager.Default, isRecording: false);
-            }
-        }
-
-        private void AbsoluteVolumeDecrement()
-        {
-            foreach (var device in CollectionViewModel.AllDevices.Where(d => !d.IsMuted))
-            {
-                // if device is not muted but will be muted by 
-                bool wasMuted = device.IsMuted;
-                // device.IncrementVolume(-2);
-                device.Volume -= 2;
-                // if device is muted by this absolute down
-                // .IsMuted is not already updated
-                if (!wasMuted == (device.Volume <= 0))
-                {
-                    device.IsAbsMuted = true;
-                }
-            }
-
-            if (Settings.ShowOsdOnVolumeAdjust && _flyoutViewModel.State == FlyoutViewState.Hidden && _playbackDeviceManager?.Default != null)
-            {
-                _deviceSwitchOsd?.ShowForDevice(_playbackDeviceManager.Default, isRecording: false);
-            }
         }
 
         private void CycleDefaultDevice(IAudioDeviceManager manager, bool isRecording)

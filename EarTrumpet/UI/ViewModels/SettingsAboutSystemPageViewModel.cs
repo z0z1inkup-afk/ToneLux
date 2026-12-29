@@ -17,6 +17,7 @@ namespace EarTrumpet.UI.ViewModels
         public ICommand OpenEarTrumpetRefCommand { get; }
         public ICommand OpenTranslucentTbRefCommand { get; }
         public ICommand OpenMemReductRefCommand { get; }
+        public ICommand OpenEdgeStudioRefCommand { get; }
         public ICommand OpenNewtonsoftRefCommand { get; }
 
         public SettingsAboutSystemPageViewModel(Action openDiagnostics, AppSettings settings) : base(null)
@@ -32,6 +33,7 @@ namespace EarTrumpet.UI.ViewModels
             OpenEarTrumpetRefCommand = new RelayCommand(() => ProcessHelper.StartNoThrow("https://github.com/File-New-Project/EarTrumpet"));
             OpenTranslucentTbRefCommand = new RelayCommand(() => ProcessHelper.StartNoThrow("https://github.com/TranslucentTB/TranslucentTB"));
             OpenMemReductRefCommand = new RelayCommand(() => ProcessHelper.StartNoThrow("https://github.com/henrypp/memreduct"));
+            OpenEdgeStudioRefCommand = new RelayCommand(() => ProcessHelper.StartNoThrow("https://github.com/z0z1inkup-afk/EdgeStudio"));
             OpenNewtonsoftRefCommand = new RelayCommand(() => ProcessHelper.StartNoThrow("https://github.com/JamesNK/Newtonsoft.Json"));
         }
 

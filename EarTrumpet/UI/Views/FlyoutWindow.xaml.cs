@@ -172,40 +172,46 @@ namespace EarTrumpet.UI.Views
             var adjustedWorkingAreaTop = taskbar.ContainingScreen.WorkingArea.Top;
             var adjustedWorkingAreaBottom = taskbar.ContainingScreen.WorkingArea.Bottom;
 
-            // Taskbar won't carve space out for itself if it's configured to auto-hide, so manually
-            // adjust the working area to compensate. This is only done if the working area edge
-            // reaches into Taskbar space. This accounts for 0..n docked windows that may not
-            // push the working area out far enough.
-
-            if (taskbar.IsAutoHideEnabled)
+            // Taskbar won't carve space out for itself if it's configured to auto-hide, or when a
+            // third-party tool / shell state leaves WorkingArea overlapping the taskbar rect.
+            // Always adjust the working area against the actual taskbar bounds so the flyout stays
+            // docked cleanly above/beside the taskbar.
+            var screenBounds = taskbar.ContainingScreen.Bounds;
+            switch (taskbar.Location)
             {
-                switch (taskbar.Location)
-                {
-                    case WindowsTaskbar.Position.Left:
-                        if (taskbar.ContainingScreen.WorkingArea.Left < taskbar.Size.Right)
-                        {
-                            adjustedWorkingAreaLeft = taskbar.Size.Right;
-                        }
-                        break;
-                    case WindowsTaskbar.Position.Right:
-                        if (taskbar.ContainingScreen.WorkingArea.Right > taskbar.Size.Left)
-                        {
-                            adjustedWorkingAreaRight = taskbar.Size.Left;
-                        }
-                        break;
-                    case WindowsTaskbar.Position.Top:
-                        if (taskbar.ContainingScreen.WorkingArea.Top < taskbar.Size.Bottom)
-                        {
-                            adjustedWorkingAreaTop = taskbar.Size.Bottom;
-                        }
-                        break;
-                    case WindowsTaskbar.Position.Bottom:
-                        if (taskbar.ContainingScreen.WorkingArea.Bottom > taskbar.Size.Top)
-                        {
-                            adjustedWorkingAreaBottom = taskbar.Size.Top;
-                        }
-                        break;
-                }
+                case WindowsTaskbar.Position.Left:
+                    if (taskbar.Size.Right > screenBounds.Left && taskbar.Size.Right < screenBounds.Right &&
+                        adjustedWorkingAreaLeft < taskbar.Size.Right)
+                    {
+                        adjustedWorkingAreaLeft = taskbar.Size.Right;
+                    }
+                    break;
+                case WindowsTaskbar.Position.Right:
+                    if (taskbar.Size.Left > screenBounds.Left && taskbar.Size.Left < screenBounds.Right &&
+                        adjustedWorkingAreaRight > taskbar.Size.Left)
+                    {
+                        adjustedWorkingAreaRight = taskbar.Size.Left;
+                    }
+                    break;
+                case WindowsTaskbar.Position.Top:
+                    if (taskbar.Size.Bottom > screenBounds.Top && taskbar.Size.Bottom < screenBounds.Bottom &&
+                        adjustedWorkingAreaTop < taskbar.Size.Bottom)
+                    {
+                        adjustedWorkingAreaTop = taskbar.Size.Bottom;
+                    }
+                    break;
+                case WindowsTaskbar.Position.Bottom:
+                    int effectiveTaskbarTop = taskbar.Size.Top;
+                    if (taskbar.IsAutoHideEnabled && effectiveTaskbarTop >= screenBounds.Bottom - 4)
+                    {
+                        int fallbackHeight = Math.Max(taskbar.Size.Bottom - taskbar.Size.Top, (int)Math.Round(48 * this.DpiY()));
+                        effectiveTaskbarTop = screenBounds.Bottom - fallbackHeight;
+                    }
+                    if (effectiveTaskbarTop > screenBounds.Top && effectiveTaskbarTop < adjustedWorkingAreaBottom)
+                    {
+                        adjustedWorkingAreaBottom = effectiveTaskbarTop;
+                    }
+                    break;
             }
 
             double flyoutWidth = Width * this.DpiX();

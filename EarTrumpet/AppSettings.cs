@@ -1,6 +1,7 @@
 ﻿using EarTrumpet.DataModel.Memory;
 using EarTrumpet.DataModel.Storage;
 using EarTrumpet.DataModel.Taskbar;
+using EarTrumpet.DataModel.TrayHide;
 using EarTrumpet.Interop.Helpers;
 using EarTrumpet.UI.Helpers;
 using System;
@@ -15,12 +16,7 @@ namespace EarTrumpet
     {
         public event EventHandler<bool> UseLegacyIconChanged;
         public event Action FlyoutHotkeyTyped;
-        public event Action MixerHotkeyTyped;
-        public event Action SettingsHotkeyTyped;
-        public event Action AbsoluteVolumeUpHotkeyTyped;
-        public event Action AbsoluteVolumeDownHotkeyTyped;
         public event Action SwitchPlaybackDeviceHotkeyTyped;
-        public event Action SwitchRecordingDeviceHotkeyTyped;
         public event Action AppDisplayPreferencesChanged;
         public event Action<bool> ShowMediaFlyoutChanged;
         public event Action BrightnessUpHotkeyTyped;
@@ -32,22 +28,22 @@ namespace EarTrumpet
         public event Action MemoryCleanerSettingsChanged;
         public event Action MemoryWidgetHotkeyTyped;
         public event Action MemoryWidgetSettingsChanged;
+        public event Action TrayHideSettingsChanged;
+        public event Action SecondaryTrayHotkeyTyped;
+        public event Action TrayTempReleaseHotkeyTyped;
 
         private ISettingsBag _settings = StorageFactory.GetSettings();
 
         public void RegisterHotkeys()
         {
             HotkeyManager.Current.Register(FlyoutHotkey);
-            HotkeyManager.Current.Register(MixerHotkey);
-            HotkeyManager.Current.Register(SettingsHotkey);
-            HotkeyManager.Current.Register(AbsoluteVolumeUpHotkey);
-            HotkeyManager.Current.Register(AbsoluteVolumeDownHotkey);
             HotkeyManager.Current.Register(SwitchPlaybackDeviceHotkey);
-            HotkeyManager.Current.Register(SwitchRecordingDeviceHotkey);
             HotkeyManager.Current.Register(BrightnessUpHotkey);
             HotkeyManager.Current.Register(BrightnessDownHotkey);
             HotkeyManager.Current.Register(MemoryCleanHotkey);
             HotkeyManager.Current.Register(MemoryWidgetHotkey);
+            HotkeyManager.Current.Register(SecondaryTrayHotkey);
+            HotkeyManager.Current.Register(TrayTempReleaseHotkey);
 
             HotkeyManager.Current.KeyPressed += (hotkey) =>
             {
@@ -56,35 +52,10 @@ namespace EarTrumpet
                     Trace.WriteLine("AppSettings FlyoutHotkeyTyped");
                     FlyoutHotkeyTyped?.Invoke();
                 }
-                else if (hotkey.Equals(SettingsHotkey))
-                {
-                    Trace.WriteLine("AppSettings SettingsHotkeyTyped");
-                    SettingsHotkeyTyped?.Invoke();
-                }
-                else if (hotkey.Equals(MixerHotkey))
-                {
-                    Trace.WriteLine("AppSettings MixerHotkeyTyped");
-                    MixerHotkeyTyped?.Invoke();
-                }
-                else if (hotkey.Equals(AbsoluteVolumeUpHotkey))
-                {
-                    Trace.WriteLine("AppSettings AbsoluteVolumeUpHotkeyTyped");
-                    AbsoluteVolumeUpHotkeyTyped?.Invoke();
-                }
-                else if (hotkey.Equals(AbsoluteVolumeDownHotkey))
-                {
-                    Trace.WriteLine("AppSettings AbsoluteVolumeDownHotkeyTyped");
-                    AbsoluteVolumeDownHotkeyTyped?.Invoke();
-                }
                 else if (hotkey.Equals(SwitchPlaybackDeviceHotkey))
                 {
                     Trace.WriteLine("AppSettings SwitchPlaybackDeviceHotkeyTyped");
                     SwitchPlaybackDeviceHotkeyTyped?.Invoke();
-                }
-                else if (hotkey.Equals(SwitchRecordingDeviceHotkey))
-                {
-                    Trace.WriteLine("AppSettings SwitchRecordingDeviceHotkeyTyped");
-                    SwitchRecordingDeviceHotkeyTyped?.Invoke();
                 }
                 else if (hotkey.Equals(BrightnessUpHotkey))
                 {
@@ -106,6 +77,16 @@ namespace EarTrumpet
                     Trace.WriteLine("AppSettings MemoryWidgetHotkeyTyped");
                     MemoryWidgetHotkeyTyped?.Invoke();
                 }
+                else if (hotkey.Equals(SecondaryTrayHotkey))
+                {
+                    Trace.WriteLine("AppSettings SecondaryTrayHotkeyTyped");
+                    SecondaryTrayHotkeyTyped?.Invoke();
+                }
+                else if (hotkey.Equals(TrayTempReleaseHotkey))
+                {
+                    Trace.WriteLine("AppSettings TrayTempReleaseHotkeyTyped");
+                    TrayTempReleaseHotkeyTyped?.Invoke();
+                }
             };
         }
 
@@ -120,50 +101,6 @@ namespace EarTrumpet
             }
         }
 
-        public HotkeyData MixerHotkey
-        {
-            get => _settings.Get("MixerHotkey", new HotkeyData { });
-            set
-            {
-                HotkeyManager.Current.Unregister(MixerHotkey);
-                _settings.Set("MixerHotkey", value);
-                HotkeyManager.Current.Register(MixerHotkey);
-            }
-        }
-
-        public HotkeyData SettingsHotkey
-        {
-            get => _settings.Get("SettingsHotkey", new HotkeyData { });
-            set
-            {
-                HotkeyManager.Current.Unregister(SettingsHotkey);
-                _settings.Set("SettingsHotkey", value);
-                HotkeyManager.Current.Register(SettingsHotkey);
-            }
-        }
-
-        public HotkeyData AbsoluteVolumeUpHotkey
-        {
-            get => _settings.Get("AbsoluteVolumeUpHotkey", new HotkeyData { });
-            set
-            {
-                HotkeyManager.Current.Unregister(AbsoluteVolumeUpHotkey);
-                _settings.Set("AbsoluteVolumeUpHotkey", value);
-                HotkeyManager.Current.Register(AbsoluteVolumeUpHotkey);
-            }
-        }
-
-        public HotkeyData AbsoluteVolumeDownHotkey
-        {
-            get => _settings.Get("AbsoluteVolumeDownHotkey", new HotkeyData { });
-            set
-            {
-                HotkeyManager.Current.Unregister(AbsoluteVolumeDownHotkey);
-                _settings.Set("AbsoluteVolumeDownHotkey", value);
-                HotkeyManager.Current.Register(AbsoluteVolumeDownHotkey);
-            }
-        }
-
         public HotkeyData SwitchPlaybackDeviceHotkey
         {
             get => _settings.Get("SwitchPlaybackDeviceHotkey", new HotkeyData { });
@@ -172,17 +109,6 @@ namespace EarTrumpet
                 HotkeyManager.Current.Unregister(SwitchPlaybackDeviceHotkey);
                 _settings.Set("SwitchPlaybackDeviceHotkey", value);
                 HotkeyManager.Current.Register(SwitchPlaybackDeviceHotkey);
-            }
-        }
-
-        public HotkeyData SwitchRecordingDeviceHotkey
-        {
-            get => _settings.Get("SwitchRecordingDeviceHotkey", new HotkeyData { });
-            set
-            {
-                HotkeyManager.Current.Unregister(SwitchRecordingDeviceHotkey);
-                _settings.Set("SwitchRecordingDeviceHotkey", value);
-                HotkeyManager.Current.Register(SwitchRecordingDeviceHotkey);
             }
         }
 
@@ -364,6 +290,43 @@ namespace EarTrumpet
                 var normalized = (value ?? TaskbarTransparencySettings.CreateDefault()).Normalize();
                 _settings.Set("TaskbarTransparency", normalized);
                 TaskbarTransparencySettingsChanged?.Invoke();
+            }
+        }
+
+        public HotkeyData SecondaryTrayHotkey
+        {
+            get => _settings.Get("SecondaryTrayHotkey", new HotkeyData { });
+            set
+            {
+                HotkeyManager.Current.Unregister(SecondaryTrayHotkey);
+                _settings.Set("SecondaryTrayHotkey", value);
+                HotkeyManager.Current.Register(SecondaryTrayHotkey);
+            }
+        }
+
+        public HotkeyData TrayTempReleaseHotkey
+        {
+            get => _settings.Get("TrayTempReleaseHotkey", new HotkeyData { });
+            set
+            {
+                HotkeyManager.Current.Unregister(TrayTempReleaseHotkey);
+                _settings.Set("TrayTempReleaseHotkey", value);
+                HotkeyManager.Current.Register(TrayTempReleaseHotkey);
+            }
+        }
+
+        public TrayHideSettings TrayHide
+        {
+            get
+            {
+                var value = _settings.Get("TrayHide", TrayHideSettings.CreateDefault());
+                return (value ?? TrayHideSettings.CreateDefault()).Normalize();
+            }
+            set
+            {
+                var normalized = (value ?? TrayHideSettings.CreateDefault()).Normalize();
+                _settings.Set("TrayHide", normalized);
+                TrayHideSettingsChanged?.Invoke();
             }
         }
 

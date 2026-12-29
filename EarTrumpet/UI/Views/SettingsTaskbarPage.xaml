@@ -89,7 +89,7 @@
                                    Style="{StaticResource SettingsCardTitleStyle}"
                                    Text="外观样式" />
                         <ComboBox Grid.Column="1"
-                                  Width="190"
+                                  Width="180"
                                   DisplayMemberPath="Label"
                                   ItemsSource="{Binding ModeOptions}"
                                   SelectedValue="{Binding SelectedMode, Mode=TwoWay}"
@@ -210,8 +210,7 @@
 
     <StackPanel Orientation="Vertical">
         <!-- 分组一：总开关与引擎状态 -->
-        <TextBlock Margin="2,0,0,8"
-                   Style="{StaticResource SettingsSectionHeaderStyle}"
+        <TextBlock Style="{StaticResource SettingsFirstSectionHeaderStyle}"
                    Text="总开关与引擎状态" />
 
         <Border Style="{StaticResource SettingsCardBorderStyle}">

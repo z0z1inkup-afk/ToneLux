@@ -4,12 +4,19 @@
 
     <BooleanToVisibilityConverter x:Key="BoolToVis" />
 
-    <!-- 分组标题 -->
+    <!-- 分组标题（严格 4/8px 网格） -->
     <Style x:Key="SettingsSectionHeaderStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="13.5" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Margin" Value="2,18,0,8" />
+        <Setter Property="Margin" Value="0,24,0,8" />
         <Setter Property="Theme:Brush.Foreground" Value="Text" />
+    </Style>
+
+    <!-- 页面首个分组标题（无顶部间距） -->
+    <Style x:Key="SettingsFirstSectionHeaderStyle"
+           BasedOn="{StaticResource SettingsSectionHeaderStyle}"
+           TargetType="TextBlock">
+        <Setter Property="Margin" Value="0,0,0,8" />
     </Style>
 
     <!-- 圆角横条设置卡片 -->
@@ -18,7 +25,7 @@
         <Setter Property="Theme:Brush.BorderBrush" Value="Light=#FFE5E5E5, Dark=#FF3A3A3A, HighContrast=WindowText" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="6" />
-        <Setter Property="Padding" Value="16,14" />
+        <Setter Property="Padding" Value="16" />
         <Setter Property="Margin" Value="0,0,0,8" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
     </Style>
@@ -41,7 +48,7 @@
     <!-- 卡片副标题说明 -->
     <Style x:Key="SettingsCardDescriptionStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="12" />
-        <Setter Property="Margin" Value="0,3,0,0" />
+        <Setter Property="Margin" Value="0,4,0,0" />
         <Setter Property="TextWrapping" Value="Wrap" />
         <Setter Property="Theme:Brush.Foreground" Value="Light=#FF5F5F5F, Dark=#FFA6A6A6, HighContrast=WindowText" />
     </Style>
@@ -49,7 +56,7 @@
     <!-- 徽章容器（WMI / DDC/CI / 主屏） -->
     <Style x:Key="FluentBadgeBorderStyle" TargetType="Border">
         <Setter Property="CornerRadius" Value="4" />
-        <Setter Property="Padding" Value="7,2" />
+        <Setter Property="Padding" Value="8,2" />
         <Setter Property="Margin" Value="8,0,0,0" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Theme:Brush.Background" Value="Light=#12000000, Dark=#18FFFFFF, HighContrast=Window" />

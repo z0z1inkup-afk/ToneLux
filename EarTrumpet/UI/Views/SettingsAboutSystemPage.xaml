@@ -65,7 +65,7 @@
                         <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}"
                                    Text="作者与维护：z0z1inkup-afk" />
                         <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}"
-                                   Text="Windows 桌面音频控制、多屏亮度、任务栏透明、右键菜单与实时内存清理快捷工具" />
+                                   Text="Windows 桌面音频控制、多屏亮度、任务栏透明、右键菜单、内存清理与托盘图标隐藏快捷工具" />
                     </StackPanel>
                 </Grid>
 
@@ -148,6 +148,30 @@
                         <StackPanel Grid.Column="0" Margin="0,0,12,0">
                             <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="Mem Reduct（功能参考）" />
                             <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="Windows 系统内存清理区域划分与免 UAC 静默清理思路参考" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1"
+                                   VerticalAlignment="Center"
+                                   FontFamily="Segoe MDL2 Assets"
+                                   FontSize="12"
+                                   Opacity="0.6"
+                                   Text="&#xE8A7;"
+                                   Theme:Brush.Foreground="Text" />
+                    </Grid>
+                </Button>
+
+                <Border Style="{StaticResource SettingsCardDividerStyle}" />
+
+                <Button Command="{Binding OpenEdgeStudioRefCommand}"
+                        Style="{StaticResource CompactLinkRowButtonStyle}"
+                        ToolTip="https://github.com/z0z1inkup-afk/EdgeStudio">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                            <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="EdgeStudio（模块集成）" />
+                            <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}" Text="系统托盘图标深度隐藏引擎、二级托盘收纳面板与崩溃自愈看门狗" />
                         </StackPanel>
                         <TextBlock Grid.Column="1"
                                    VerticalAlignment="Center"

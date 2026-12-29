@@ -217,7 +217,7 @@
                     <StackPanel Grid.Column="0" Margin="0,0,16,0" VerticalAlignment="Center">
                         <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="启用内存悬浮显示框" />
                         <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}"
-                                   Text="可显示在桌面或任务栏中，支持在「快捷键」页设置一键调出 / 关闭热键" />
+                                   Text="可显示在桌面或任务栏中，实时查看内存占用" />
                     </StackPanel>
                     <CheckBox Grid.Column="1"
                               IsChecked="{Binding IsWidgetEnabled, Mode=TwoWay}"
@@ -233,7 +233,7 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock VerticalAlignment="Center" Style="{StaticResource SettingsCardTitleStyle}" Text="显示位置" />
                     <ComboBox Grid.Column="1"
-                              Width="160"
+                              Width="180"
                               DisplayMemberPath="Label"
                               ItemsSource="{Binding WidgetDisplayModeOptions}"
                               SelectedValue="{Binding SelectedWidgetDisplayMode, Mode=TwoWay}"
@@ -247,7 +247,7 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock VerticalAlignment="Center" Style="{StaticResource SettingsCardTitleStyle}" Text="显示样式" />
                     <ComboBox Grid.Column="1"
-                              Width="160"
+                              Width="180"
                               DisplayMemberPath="Label"
                               ItemsSource="{Binding WidgetStyleOptions}"
                               SelectedValue="{Binding SelectedWidgetStyle, Mode=TwoWay}"
@@ -261,7 +261,7 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock VerticalAlignment="Center" Style="{StaticResource SettingsCardTitleStyle}" Text="外观主题" />
                     <ComboBox Grid.Column="1"
-                              Width="160"
+                              Width="180"
                               DisplayMemberPath="Label"
                               ItemsSource="{Binding WidgetThemeOptions}"
                               SelectedValue="{Binding SelectedWidgetTheme, Mode=TwoWay}"
@@ -322,7 +322,7 @@
                         </Grid.ColumnDefinitions>
                         <TextBlock VerticalAlignment="Center" Style="{StaticResource SettingsCardTitleStyle}" Text="任务栏停靠区域" />
                         <ComboBox Grid.Column="1"
-                                  Width="160"
+                                  Width="180"
                                   DisplayMemberPath="Label"
                                   ItemsSource="{Binding WidgetTaskbarAnchorOptions}"
                                   SelectedValue="{Binding SelectedWidgetTaskbarAnchor, Mode=TwoWay}"
@@ -358,7 +358,7 @@
         </Border>
 
         <!-- 3. 要清理的内存区域 -->
-        <Grid Margin="2,18,0,8">
+        <Grid Margin="0,24,0,8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -498,7 +498,7 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock VerticalAlignment="Center" Style="{StaticResource SettingsCardTitleStyle}" Text="清理间隔" />
                     <ComboBox Grid.Column="1"
-                              Width="160"
+                              Width="180"
                               ItemsSource="{Binding IntervalOptions}"
                               SelectedItem="{Binding SelectedIntervalOption, Mode=TwoWay}" />
                 </Grid>
@@ -523,29 +523,44 @@
             </StackPanel>
         </Border>
 
-        <!-- 5. 交互与提示 -->
-        <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" Text="交互与提示" />
+        <!-- 5. 快捷键与提示 -->
+        <TextBlock Style="{StaticResource SettingsSectionHeaderStyle}" Text="快捷键与提示" />
 
         <Border Style="{StaticResource SettingsCardBorderStyle}">
             <StackPanel>
-                <Grid>
+                <Grid MinHeight="36">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" Margin="0,0,16,0" VerticalAlignment="Center">
-                        <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="手动清理前弹出确认对话框" />
-                        <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}"
-                                   Text="点击「立即清理内存」时列出当前已选区域并等待确认" />
-                    </StackPanel>
-                    <CheckBox Grid.Column="1"
-                              IsChecked="{Binding ConfirmBeforeManualClean, Mode=TwoWay}"
-                              Style="{StaticResource FluentToggleSwitchStyle}" />
+                    <TextBlock VerticalAlignment="Center"
+                               Style="{StaticResource SettingsCardTitleStyle}"
+                               Text="立即清理内存" />
+                    <ContentControl Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Content="{Binding MemoryCleanHotkey}"
+                                    IsTabStop="False" />
                 </Grid>
 
                 <Border Style="{StaticResource SettingsCardDividerStyle}" />
 
-                <Grid>
+                <Grid MinHeight="36">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center"
+                               Style="{StaticResource SettingsCardTitleStyle}"
+                               Text="显示 / 隐藏内存悬浮框" />
+                    <ContentControl Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Content="{Binding MemoryWidgetHotkey}"
+                                    IsTabStop="False" />
+                </Grid>
+
+                <Border Style="{StaticResource SettingsCardDividerStyle}" />
+
+                <Grid MinHeight="36">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -553,7 +568,7 @@
                     <StackPanel Grid.Column="0" Margin="0,0,16,0" VerticalAlignment="Center">
                         <TextBlock Style="{StaticResource SettingsCardTitleStyle}" Text="清理完成后显示悬浮提示 (OSD)" />
                         <TextBlock Style="{StaticResource SettingsCardDescriptionStyle}"
-                                   Text="展示释放量与清理后的内存占用状态卡片（快捷键在「快捷键」页设置）" />
+                                   Text="展示释放量与清理后的内存占用状态卡片" />
                     </StackPanel>
                     <CheckBox Grid.Column="1"
                               IsChecked="{Binding ShowOsdAfterClean, Mode=TwoWay}"

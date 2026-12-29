@@ -1,0 +1,267 @@
+<Window x:Class="EarTrumpet.UI.Views.SecondaryTrayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:Theme="clr-namespace:EarTrumpet.UI.Themes"
+        Title="二级托盘收纳"
+        Width="296"
+        SizeToContent="Height"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Closing="OnWindowClosing"
+        Deactivated="OnWindowDeactivated"
+        PreviewKeyDown="OnWindowPreviewKeyDown"
+        ResizeMode="NoResize"
+        ShowActivated="True"
+        ShowInTaskbar="False"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType"
+        Theme:Options.Source="System"
+        Topmost="True"
+        UseLayoutRounding="True"
+        WindowStyle="None">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/ToneLux;component/UI/Themes/SettingsFluentStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style x:Key="TraySlotButtonStyle" TargetType="Button">
+                <Setter Property="Width" Value="48" />
+                <Setter Property="Height" Value="48" />
+                <Setter Property="Margin" Value="2" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="SlotBorder"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="6">
+                                <ContentPresenter HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="SlotBorder" Property="Theme:Brush.Background" Value="Light=#12000000, Dark=#1AFFFFFF, HighContrast=Highlight" />
+                                    <Setter TargetName="SlotBorder" Property="Theme:Brush.BorderBrush" Value="Light=#18000000, Dark=#22FFFFFF, HighContrast=WindowText" />
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="SlotBorder" Property="Theme:Brush.Background" Value="Light=#20000000, Dark=#28FFFFFF, HighContrast=Highlight" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <Style x:Key="FooterGhostButtonStyle" TargetType="Button">
+                <Setter Property="Height" Value="30" />
+                <Setter Property="Padding" Value="10,0" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="Theme:Brush.Foreground" Value="Text" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="BtnBorder"
+                                    Background="Transparent"
+                                    CornerRadius="5"
+                                    Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="BtnBorder" Property="Theme:Brush.Background" Value="Light=#12000000, Dark=#1AFFFFFF, HighContrast=Highlight" />
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="BtnBorder" Property="Theme:Brush.Background" Value="Light=#20000000, Dark=#26FFFFFF, HighContrast=Highlight" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Opacity" Value="0.45" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Border x:Name="RootBorder"
+            Margin="10"
+            Padding="14,12,14,10"
+            CornerRadius="10"
+            BorderThickness="1"
+            Theme:Brush.Background="Light=#F5F6F6F6, Dark=#F2242424, HighContrast=Window"
+            Theme:Brush.BorderBrush="Light=#24000000, Dark=#30FFFFFF, HighContrast=WindowText">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="14"
+                              Color="#000000"
+                              Direction="270"
+                              Opacity="0.28"
+                              ShadowDepth="4" />
+        </Border.Effect>
+
+        <StackPanel>
+            <!-- 标题栏 -->
+            <Grid Margin="2,0,2,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0"
+                           VerticalAlignment="Center"
+                           FontSize="13.5"
+                           FontWeight="SemiBold"
+                           Text="二级托盘收纳"
+                           Theme:Brush.Foreground="Text" />
+                <Border Grid.Column="1"
+                        Margin="8,0,0,0"
+                        Padding="6,1"
+                        VerticalAlignment="Center"
+                        CornerRadius="9"
+                        Theme:Brush.Background="Light=#14000000, Dark=#1FFFFFFF, HighContrast=Window">
+                    <TextBlock x:Name="CountBadgeText"
+                               FontSize="11"
+                               Text="0"
+                               Theme:Brush.Foreground="Light=#FF555555, Dark=#FFBDBDBD, HighContrast=WindowText" />
+                </Border>
+                <StackPanel x:Name="MonitorBadgePanel"
+                            Grid.Column="3"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            Visibility="Collapsed">
+                    <Ellipse x:Name="MonitorDot"
+                             Width="7"
+                             Height="7"
+                             Margin="0,0,5,0"
+                             VerticalAlignment="Center"
+                             Fill="#FF10B981" />
+                    <TextBlock x:Name="MonitorSummaryText"
+                               FontSize="11"
+                               Theme:Brush.Foreground="Light=#FF5F5F5F, Dark=#FFA8A8A8, HighContrast=WindowText" />
+                </StackPanel>
+            </Grid>
+
+            <!-- 图标网格（5 列） -->
+            <ScrollViewer MaxHeight="260"
+                          HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="IconGridControl">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="5" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Style="{StaticResource TraySlotButtonStyle}"
+                                    ToolTip="{Binding TooltipText}"
+                                    Tag="{Binding}"
+                                    Click="OnSlotLeftClick"
+                                    PreviewMouseRightButtonUp="OnSlotRightButtonUp"
+                                    PreviewMouseDown="OnSlotMouseDown">
+                                <Grid Width="36" Height="36" Opacity="{Binding ItemOpacity}">
+                                    <Image Width="22"
+                                           Height="22"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           RenderOptions.BitmapScalingMode="HighQuality"
+                                           Source="{Binding IconSource}"
+                                           Visibility="{Binding HasIconVisibility}" />
+                                    <Border Width="24"
+                                            Height="24"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            CornerRadius="6"
+                                            Theme:Brush.Background="Light=#18000000, Dark=#22FFFFFF, HighContrast=Highlight"
+                                            Visibility="{Binding FallbackGlyphVisibility}">
+                                        <TextBlock HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Text="{Binding FallbackLetter}"
+                                                   Theme:Brush.Foreground="Text" />
+                                    </Border>
+                                    <!-- 临时放出小圆点 -->
+                                    <Ellipse Width="6"
+                                             Height="6"
+                                             HorizontalAlignment="Right"
+                                             VerticalAlignment="Bottom"
+                                             Margin="0,0,1,1"
+                                             Fill="#FFF59E0B"
+                                             Visibility="{Binding TempReleasedVisibility}" />
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- 空态提示 -->
+            <StackPanel x:Name="EmptyStatePanel"
+                        Margin="0,14,0,14"
+                        HorizontalAlignment="Center"
+                        Visibility="Collapsed">
+                <TextBlock HorizontalAlignment="Center"
+                           FontFamily="Segoe MDL2 Assets"
+                           FontSize="24"
+                           Opacity="0.45"
+                           Text="&#xED1A;"
+                           Theme:Brush.Foreground="Text" />
+                <TextBlock Margin="0,8,0,2"
+                           HorizontalAlignment="Center"
+                           FontSize="12.5"
+                           Text="暂无已隐藏的托盘图标"
+                           Theme:Brush.Foreground="Light=#FF5F5F5F, Dark=#FFA8A8A8, HighContrast=WindowText" />
+                <TextBlock HorizontalAlignment="Center"
+                           FontSize="11"
+                           Text="在设置页勾选软件后将自动收纳至此"
+                           Theme:Brush.Foreground="Light=#FF888888, Dark=#FF7A7A7A, HighContrast=WindowText" />
+            </StackPanel>
+
+            <!-- 操作提示 -->
+            <TextBlock x:Name="HintBarText"
+                       Margin="2,6,2,6"
+                       FontSize="10.5"
+                       HorizontalAlignment="Center"
+                       Text="左键唤出 · 右键原菜单 · 中键管理"
+                       Theme:Brush.Foreground="Light=#FF888888, Dark=#FF787878, HighContrast=WindowText" />
+
+            <!-- 分割线 -->
+            <Border Height="1"
+                    Margin="0,0,0,6"
+                    Theme:Brush.Background="Light=#18000000, Dark=#1FFFFFFF, HighContrast=WindowText" />
+
+            <!-- 底部栏 -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="ToggleReleaseButton"
+                        Grid.Column="0"
+                        HorizontalAlignment="Left"
+                        Style="{StaticResource FooterGhostButtonStyle}"
+                        Click="OnToggleReleaseAllClick"
+                        Content="临时放出全部" />
+                <Button Grid.Column="1"
+                        HorizontalAlignment="Right"
+                        Style="{StaticResource FooterGhostButtonStyle}"
+                        Click="OnManageClick"
+                        Content="管理名单" />
+            </Grid>
+        </StackPanel>
+    </Border>
+</Window>
